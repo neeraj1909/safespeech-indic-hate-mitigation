@@ -1,0 +1,115 @@
+# SafeSpeech Configuration
+
+# Model configurations
+models:
+  multilingual:
+    name: "google/muril-base-cased"
+    type: "multilingual"
+  
+  monolingual:
+    hindi:
+      name: "l3cube-pune/hindi-bert-v2"
+    marathi:
+      name: "l3cube-pune/marathi-roberta"
+    tamil:
+      name: "l3cube-pune/tamil-bert"
+    telugu:
+      name: "l3cube-pune/telugu-bert"
+    bengali:
+      name: "l3cube-pune/bengali-bert"
+    assamese:
+      name: "l3cube-pune/assamese-bert"
+
+# Training hyperparameters
+training:
+  classifier:
+    learning_rate: 1.0e-5
+    batch_size: 16
+    num_epochs: 10
+    warmup_steps: 0
+    weight_decay: 0.01
+    adam_beta1: 0.9
+    adam_beta2: 0.999
+    max_seq_length: 512
+    early_stopping_patience: 10
+    gradient_accumulation_steps: 1
+    fp16: true
+    seed: 42
+  
+  mlm:
+    learning_rate: 1.0e-5
+    batch_size: 8
+    num_epochs: 5
+    mask_probability: 0.15
+    max_seq_length: 512
+    fp16: true
+    seed: 42
+
+# Integrated Gradients configuration
+integrated_gradients:
+  n_steps: 50
+  internal_batch_size: 1
+
+# Hate Intensity Mitigation configuration
+mitigation:
+  top_k_ratio: 0.30
+  max_iterations: 5
+  top_k_replacements: 10
+
+# Dataset paths
+datasets:
+  hasoc_hindi:
+    train: "data/hasoc/hindi/train.csv"
+    test: "data/hasoc/hindi/test.csv"
+    text_column: "text"
+    label_column: "label"
+  
+  hasoc_marathi:
+    train: "data/hasoc/marathi/train.csv"
+    test: "data/hasoc/marathi/test.csv"
+    text_column: "text"
+    label_column: "label"
+  
+  macd_hindi:
+    train: "data/macd/hindi/train.csv"
+    validation: "data/macd/hindi/val.csv"
+    test: "data/macd/hindi/test.csv"
+    text_column: "text"
+    label_column: "label"
+  
+  macd_tamil:
+    train: "data/macd/tamil/train.csv"
+    validation: "data/macd/tamil/val.csv"
+    test: "data/macd/tamil/test.csv"
+    text_column: "text"
+    label_column: "label"
+  
+  macd_telugu:
+    train: "data/macd/telugu/train.csv"
+    validation: "data/macd/telugu/val.csv"
+    test: "data/macd/telugu/test.csv"
+    text_column: "text"
+    label_column: "label"
+  
+  bd_shs_bengali:
+    train: "data/bd_shs/bengali/train.csv"
+    validation: "data/bd_shs/bengali/val.csv"
+    test: "data/bd_shs/bengali/test.csv"
+    text_column: "text"
+    label_column: "label"
+
+# Output paths
+output:
+  models_dir: "outputs/models"
+  logs_dir: "outputs/logs"
+  results_dir: "outputs/results"
+
+# Evaluation
+evaluation:
+  cv_folds: 5
+  metrics:
+    - accuracy
+    - precision
+    - recall
+    - f1
+    - bertscore
