@@ -50,7 +50,7 @@ wandb/
 mlruns/
 
 # Data (datasets should not be committed)
-data/
+/data/
 
 # Logs
 logs/
