@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+#
+# pre-push hook: Block pushes during office hours (09:00-19:00 Asia/Kolkata)
+#
+# This hook is called by "git push" and receives the remote name and URL as
+# arguments. It blocks the push if the current time in Asia/Kolkata falls
+# within the defined office hours window.
+#
+# To bypass (not recommended): git push --no-verify
+#
+# Reference: https://git-scm.com/docs/githooks#_pre_push
+
+set -euo pipefail
+
+REMOTE="$1"
+URL="$2"
+
+# Office hours definition (24-hour format, Asia/Kolkata timezone)
+OFFICE_START_HOUR=9
+OFFICE_END_HOUR=19
+TIMEZONE="Asia/Kolkata"
+
+is_office_hours() {
+    local current_hour
+    current_hour=$(TZ="$TIMEZONE" date +%H)
+    current_hour=$((10#$current_hour))
+
+    if [ "$current_hour" -ge "$OFFICE_START_HOUR" ] && [ "$current_hour" -lt "$OFFICE_END_HOUR" ]; then
+        return 0
+    else
+        return 1
+    fi
+}
+
+get_current_time_ist() {
+    TZ="$TIMEZONE" date "+%Y-%m-%d %H:%M:%S %Z"
+}
+
+if is_office_hours; then
+    echo ""
+    echo "========================================"
+    echo "  PUSH BLOCKED - OFFICE HOURS"
+    echo "========================================"
+    echo ""
+    echo "Current time (IST): $(get_current_time_ist)"
+    echo ""
+    echo "Pushes are blocked during office hours:"
+    echo "  09:00 - 19:00 Asia/Kolkata (IST)"
+    echo ""
+    echo "Please push before 09:00 or after 19:00 IST."
+    echo ""
+    echo "Remote: $REMOTE"
+    echo "URL:    $URL"
+    echo ""
+    echo "========================================"
+    echo ""
+    exit 1
+fi
+
+echo "[pre-push] Outside office hours - push allowed"
+echo "[pre-push] Current time (IST): $(get_current_time_ist)"
+exit 0
