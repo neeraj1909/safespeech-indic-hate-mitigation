@@ -69,3 +69,8 @@ uv.lock
 
 # Paper PDF (copyrighted)
 *.pdf
+
+# Local-only Copilot context (do not commit)
+.github/copilot-instructions.md
+.github/prompts/
+.github/instructions/
