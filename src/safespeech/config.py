@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
 
 import yaml
 
@@ -10,7 +9,7 @@ import yaml
 @dataclass
 class ClassifierTrainingConfig:
     """Configuration for hate speech classifier training."""
-    
+
     learning_rate: float = 1e-5
     batch_size: int = 16
     num_epochs: int = 10
@@ -23,12 +22,17 @@ class ClassifierTrainingConfig:
     gradient_accumulation_steps: int = 1
     fp16: bool = True
     seed: int = 42
+    deterministic: bool = False
+    cudnn_benchmark: bool = True
+    dataloader_pin_memory: bool = True
+    dataloader_num_workers: int = 0
+    dataloader_persistent_workers: bool = False
 
 
 @dataclass
 class MLMTrainingConfig:
     """Configuration for MLM training."""
-    
+
     learning_rate: float = 1e-5
     batch_size: int = 8
     num_epochs: int = 5
@@ -36,20 +40,26 @@ class MLMTrainingConfig:
     max_seq_length: int = 512
     fp16: bool = True
     seed: int = 42
+    deterministic: bool = False
+    cudnn_benchmark: bool = True
+    dataloader_pin_memory: bool = True
+    dataloader_num_workers: int = 0
+    dataloader_persistent_workers: bool = False
 
 
 @dataclass
 class IntegratedGradientsConfig:
     """Configuration for Integrated Gradients."""
-    
+
     n_steps: int = 50
     internal_batch_size: int = 1
+    token_aggregation_mode: str = "native"
 
 
 @dataclass
 class MitigationConfig:
     """Configuration for hate intensity mitigation."""
-    
+
     top_k_ratio: float = 0.30
     max_iterations: int = 5
     top_k_replacements: int = 10
@@ -58,11 +68,11 @@ class MitigationConfig:
 @dataclass
 class DatasetConfig:
     """Configuration for a dataset."""
-    
+
     name: str
     train: str
     test: str
-    validation: Optional[str] = None
+    validation: str | None = None
     text_column: str = "text"
     label_column: str = "label"
 
@@ -70,7 +80,7 @@ class DatasetConfig:
 @dataclass
 class ModelConfig:
     """Configuration for model selection."""
-    
+
     name: str
     model_type: str = "multilingual"
 
@@ -78,35 +88,35 @@ class ModelConfig:
 @dataclass
 class SafeSpeechConfig:
     """Main configuration for SafeSpeech pipeline."""
-    
-    model: ModelConfig = field(default_factory=lambda: ModelConfig(
-        name="google/muril-base-cased",
-        model_type="multilingual"
-    ))
-    classifier_training: ClassifierTrainingConfig = field(
-        default_factory=ClassifierTrainingConfig
+
+    model: ModelConfig = field(
+        default_factory=lambda: ModelConfig(
+            name="google/muril-base-cased", model_type="multilingual"
+        )
     )
+    classifier_training: ClassifierTrainingConfig = field(default_factory=ClassifierTrainingConfig)
     mlm_training: MLMTrainingConfig = field(default_factory=MLMTrainingConfig)
     integrated_gradients: IntegratedGradientsConfig = field(
         default_factory=IntegratedGradientsConfig
     )
     mitigation: MitigationConfig = field(default_factory=MitigationConfig)
     output_dir: Path = Path("outputs")
+    model_checkpoints_dir: Path = Path("model_checkpoints")
     device: str = "cuda"
-    
+
     @classmethod
     def from_yaml(cls, config_path: str | Path) -> "SafeSpeechConfig":
         """Load configuration from YAML file."""
         with open(config_path) as f:
             config_dict = yaml.safe_load(f)
-        
+
         model_config = ModelConfig(
-            name=config_dict.get("models", {}).get("multilingual", {}).get(
-                "name", "google/muril-base-cased"
-            ),
-            model_type="multilingual"
+            name=config_dict.get("models", {})
+            .get("multilingual", {})
+            .get("name", "google/muril-base-cased"),
+            model_type="multilingual",
         )
-        
+
         training_cfg = config_dict.get("training", {}).get("classifier", {})
         classifier_training = ClassifierTrainingConfig(
             learning_rate=training_cfg.get("learning_rate", 1e-5),
@@ -121,8 +131,13 @@ class SafeSpeechConfig:
             gradient_accumulation_steps=training_cfg.get("gradient_accumulation_steps", 1),
             fp16=training_cfg.get("fp16", True),
             seed=training_cfg.get("seed", 42),
+            deterministic=training_cfg.get("deterministic", False),
+            cudnn_benchmark=training_cfg.get("cudnn_benchmark", True),
+            dataloader_pin_memory=training_cfg.get("dataloader_pin_memory", True),
+            dataloader_num_workers=training_cfg.get("dataloader_num_workers", 0),
+            dataloader_persistent_workers=training_cfg.get("dataloader_persistent_workers", False),
         )
-        
+
         mlm_cfg = config_dict.get("training", {}).get("mlm", {})
         mlm_training = MLMTrainingConfig(
             learning_rate=mlm_cfg.get("learning_rate", 1e-5),
@@ -132,24 +147,31 @@ class SafeSpeechConfig:
             max_seq_length=mlm_cfg.get("max_seq_length", 512),
             fp16=mlm_cfg.get("fp16", True),
             seed=mlm_cfg.get("seed", 42),
+            deterministic=mlm_cfg.get("deterministic", False),
+            cudnn_benchmark=mlm_cfg.get("cudnn_benchmark", True),
+            dataloader_pin_memory=mlm_cfg.get("dataloader_pin_memory", True),
+            dataloader_num_workers=mlm_cfg.get("dataloader_num_workers", 0),
+            dataloader_persistent_workers=mlm_cfg.get("dataloader_persistent_workers", False),
         )
-        
+
         ig_cfg = config_dict.get("integrated_gradients", {})
         ig_config = IntegratedGradientsConfig(
             n_steps=ig_cfg.get("n_steps", 50),
             internal_batch_size=ig_cfg.get("internal_batch_size", 1),
+            token_aggregation_mode=ig_cfg.get("token_aggregation_mode", "native"),
         )
-        
+
         mit_cfg = config_dict.get("mitigation", {})
         mitigation_config = MitigationConfig(
             top_k_ratio=mit_cfg.get("top_k_ratio", 0.30),
             max_iterations=mit_cfg.get("max_iterations", 5),
             top_k_replacements=mit_cfg.get("top_k_replacements", 10),
         )
-        
+
         output_cfg = config_dict.get("output", {})
         output_dir = Path(output_cfg.get("models_dir", "outputs"))
-        
+        model_checkpoints_dir = Path(output_cfg.get("model_checkpoints_dir", "model_checkpoints"))
+
         return cls(
             model=model_config,
             classifier_training=classifier_training,
@@ -157,6 +179,7 @@ class SafeSpeechConfig:
             integrated_gradients=ig_config,
             mitigation=mitigation_config,
             output_dir=output_dir,
+            model_checkpoints_dir=model_checkpoints_dir,
         )
 
 
