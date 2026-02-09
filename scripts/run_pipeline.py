@@ -57,15 +57,15 @@ def main():
         action="store_true",
         help="Output as JSON",
     )
-    
+
     args = parser.parse_args()
-    
+
     logger = setup_logging()
-    
+
     config = SafeSpeechConfig()
     config.mitigation.max_iterations = args.max_iterations
     config.mitigation.top_k_ratio = args.top_k_ratio
-    
+
     logger.info("Loading SafeSpeech pipeline")
     pipeline = SafeSpeechPipeline.from_pretrained(
         classifier_path=args.classifier_path,
@@ -73,26 +73,26 @@ def main():
         config=config,
         device=args.device,
     )
-    
+
     logger.info(f"Processing: {args.input[:50]}...")
     result = pipeline(args.input, return_explanation=args.explain)
-    
+
     if args.json:
         print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
     else:
-        print(f"\n{'='*60}")
+        print(f"\n{'=' * 60}")
         print(f"Input: {result.input_text}")
         print(f"Classification: {result.classification_label}")
         print(f"Hate Probability: {result.classification_probability:.4f}")
-        
+
         if result.is_hate:
-            print(f"\n--- Mitigation ---")
+            print("\n--- Mitigation ---")
             print(f"Output: {result.output_text}")
             print(f"Iterations: {result.mitigation.iterations}")
             print(f"Success: {result.mitigation.success}")
-            
+
             if result.attribution and args.explain:
-                print(f"\n--- Word Attributions ---")
+                print("\n--- Word Attributions ---")
                 for word, intensity in zip(
                     result.attribution.words,
                     result.attribution.normalized_attributions,
@@ -101,8 +101,8 @@ def main():
                     print(f"  {marker} {word}: {intensity:.4f}")
         else:
             print(f"\nOutput: {result.output_text} (no mitigation needed)")
-        
-        print(f"{'='*60}\n")
+
+        print(f"{'=' * 60}\n")
 
 
 if __name__ == "__main__":

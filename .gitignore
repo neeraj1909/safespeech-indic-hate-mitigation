@@ -43,6 +43,7 @@ htmlcov/
 # ML artifacts
 outputs/
 checkpoints/
+model_checkpoints/
 *.pt
 *.pth
 *.bin

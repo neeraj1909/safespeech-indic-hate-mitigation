@@ -99,6 +99,13 @@ python scripts/run_pipeline.py \
     --json
 ```
 
+### Checkpoint Storage
+
+- Store large model checkpoints under `model_checkpoints/` (local-only, gitignored).
+- Example:
+  - `model_checkpoints/classifier/hasoc-hindi/best_model/`
+  - `model_checkpoints/mlm/finetuned_google_muril_mlm/`
+
 ### Evaluation
 
 ```bash
@@ -153,6 +160,10 @@ The system supports these datasets:
 Place datasets in the `data/` directory following this structure:
 
 ```
+
+SafeSpeech also supports legacy HASOC contributor files (TSV/XLSX) through the existing loader:
+- `english_dataset.tsv` + `hasoc2019_en_test-2919.tsv`
+- `hasoc_2019.xlsx` + `hasoc2019_hi_test.tsv`
 data/
 ├── hasoc/
 │   ├── hindi/
@@ -198,6 +209,7 @@ data/
 - Top-k ratio: 0.30 (30% of positive-attributed words)
 - Max iterations: 5
 - IG steps: 50
+- IG token aggregation mode: `native` (default) or `legacy_hdir` for zip-compatible behavior
 
 ## Evaluation Metrics
 
