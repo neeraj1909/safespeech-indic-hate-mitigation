@@ -1,0 +1,1316 @@
+Social Network Analysis and Mining (2024) 14:245
+https://doi.org/10.1007/s13278-024-01393-9
+
+    ORIGINAL ARTICLE
+
+
+
+SafeSpeech: a three‑module pipeline for hate intensity mitigation
+of social media texts in Indic languages
+Koyel Ghosh1,2 · Neeraj Kumar Singh1 · Joy Mahapatra1 · Saptarshi Saha1 · Apurbalal Senapati2 · Utpal Garain1
+
+Received: 31 August 2024 / Revised: 9 November 2024 / Accepted: 22 November 2024 / Published online: 12 February 2025
+© The Author(s) 2025
+
+
+Abstract
+Warning: This paper contains some abusive text that might sometimes be found offensive.
+Identifying and mitigating hateful, abusive, offensive comments on social media is a crucial, paramount task. It’s challeng-
+ing to entirely prevent such hateful content and impose rigorous censorship on social platforms while safeguarding free
+speech. Recent studies have focused on detecting hate speech, whereas mitigating the intensity of hate remains unexplored
+or somewhat complex. This paper introduces a cost-effective, straightforward, and novel three-module pipeline, SafeSpeech,
+for Hate Speech Classification, Hate Intensity Identification, and Hate Intensity Mitigation on social media texts. The initial
+module classifies text as either containing or not containing hate speech. Following this, the second module quantifies the
+intensity of hate associated with individual words within the classified hate speech. Lastly, the third module seeks to dimin-
+ish the overall hatefulness conveyed in the text. A comprehensive experiment has been conducted using publicly available
+datasets in five Indic languages (Hindi, Marathi, Tamil, Telugu, and Bengali). The system undergoes thorough evaluation
+to assess its performance and analyze it in-depth using various automated metrics. We evaluated the performance of Hate
+Speech Classification using Precision, Recall, and F1 metrics. For Hate Intensity Identification, we use human evaluation.
+Recognizing the limitations of automated metrics in mitigating hate speech, we augment our experiments with human evalu-
+ation for Hate Intensity Mitigation, where three domain experts independently participated. BERTScore for final generated
+hate-mitigated texts and first classified hate texts across all languages consistently range between 0.96 and 0.99.
+
+Keywords Hate speech detection · Pre-trained language model · Hate intensity identification · Explainability · Integrated
+gradients · Hate intensity mitigation
+
+
+Koyel Ghosh and Neeraj Kumar Singh have contributed equally to            1 Introduction
+this work.
+
+Mr. Singh worked on this project till February 2024.
+                                                                          Over half of the global population, including print media,
+                                                                          is now active on social media, collectively spending 12.5
+* Koyel Ghosh                                                             trillion hours online (Reportal 2021; Kemp 2022, 2024).
+  ghosh.koyel8@gmail.com                                                  This surge in social media usage has facilitated the prolif-
+     Neeraj Kumar Singh                                                   eration of hateful content. One such highly hateful content
+     neeraj1909@gmail.com                                                 is ‘hate speech’, broadly defined as any spoken, written, or
+     Joy Mahapatra                                                        behavioral communication that targets and discriminates
+     joymahapatra90@gmail.com                                             against individuals or groups based on identity traits such
+     Saptarshi Saha                                                       as religion, ethnicity, nationality, race, gender, or other char-
+     saptarshi.saha_r@isical.ac.in                                        acteristics, often employing derogatory language (Fischer
+     Apurbalal Senapati                                                   et al. 2018; Nations 2023; Waseem and Hovy 2016). Over
+     a.senapati@cit.ac.in                                                 time, hate speech is expected to rise, yet aggressive posts,
+     Utpal Garain                                                         misinformation, and hostile comments can all catalyze
+     utpal@isical.ac.in                                                   social unrest, outbreaks of violence, and various revengeful
+1                                                                         actions: (Laub 2019).
+     Indian Statistical Institute, Kolkata, India
+2
+     Central Institute of Technology Kokrajhar, Kokrajhar, India
+
+
+                                                                                                                          Vol.:(0123456789)
+245   Page 2 of 25                                                                 Social Network Analysis and Mining (2024) 14:245
+
+
+1.1 Motivations                                                text as “অবশ্যযই ব�ংলাাদ�শ� একটাা" (English - “Definitely a
+                                                                Bangladeshi one", Roman - “Aboshyoi Bangladeshi ekta")
+ Major digital platforms like X™, Facebook™, and others         with less intensity of hate (Fig. 1).
+are increasingly focused on detecting and filtering hate           This paper demonstrates two different transformer-
+speech by integrating modules to restrict such language         based BERT (Bidirectional Encoder Representations from
+and threats (Hemphill 2023; Yaraghi 2023; O’Regan 2023;         Transformers) models (Devlin et al. 2018), i.e., multilin-
+Times 2019; Bloomberg 2019) as the United Nations has           gual Google-MuRIL (Khanuja et al. 2021) and mono-
+introduced its action plan (Guterres et al. 2019). Now,         lingual L3Cube-pune (Joshi 2022a, b) models for hate
+addressing hate speech on social media often involves flag-     text classification in the social media post, calculate hate
+ging content, deleting comments/ posts, imposing restric-       intensity of words in the text with an automatic approach
+tions on user profiles, and suspending users. However, this     unlike (Meng et al. 2023) which needs a part of manually
+can push banned users to less regulated platforms (voxpol       tagged hate intensity for words. Ultimately, use 𝙼𝙰𝚂𝙺 and
+2023) or lead to criticism for restricting free speech (ohchr   𝚁𝙴𝙿𝙻𝙰𝙲𝙴 the hate words to mitigate the hate intensity of
+2023). Effective detection and mitigation of hate speech        the text without any further annotation like (Masud et al.
+could address this issue comprehensively. Twitter and           2022). We use Macro-F1 score, Human Evaluation, and
+Instagram have introduced experimental prompts that flag        BERTScore (Zhang et al. 2019) to evaluate the three-module
+offensive posts and allow users to revise them before post-     system.
+ing (Hutchinson 2019, 2020). Research by Twitter shows
+that these prompts lead to fewer offensive tweets com-          1.3 Contributions
+pared to users who weren’t prompted. This approach offers
+a more user-friendly alternative to outright bans. While         In principle, we are aligned with free speech ethics. As
+extensive research exists on hate speech detection (Ken-        proponents of free speech, we aim to advocate an alternative
+nedy et al. 2020; Mathew et al. 2020; Cercas Curry et al.       approach. We focus on mitigating hate intensity rather than
+2021; Vidgen et al. 2021), some on hate intensity identi-       promoting hate speech provocation or banning users. Our
+fication (Masud et al. 2022; Meng et al. 2023) and hate         approach carefully considers the risks of altering the mean-
+reduction (Masud et al. 2022) for resource-rich languages       ing or intent of user-generated content during mitigation.
+like English, similar efforts for low-resource Indic lan-       We strive to balance hate speech reduction with respect for
+guages are lacking, leaving hate mitigation underdevel-         free expression, taking steps to avoid unintentionally censor-
+oped. While in the area of hate intensity identification,       ing non-hateful but provocative language. This ensures the
+prior studies such as by Meng et al. (2023) have relied         mitigation process preserves user intent while contributing
+heavily on manually annotated data, tagging hate intensity      to a safer online environment. Our work addresses signifi-
+for specific words. For hate intensity mitigation, previous     cant gaps in hate intensity identification and mitigation by
+research (Masud et al. 2022) has typically required super-      introducing an innovative approach that reduces reliance
+vised training on annotated datasets to detect hate spans       on costly, hard-to-obtain hate-tagged datasets. Unlike tra-
+and reduce hate intensity. A key limitation of this approach    ditional methods focused on content filtering and user bans,
+is its dependence on a hate-tagged corpus, which is costly      our solution proactively mitigates hate intensity before
+and challenging to compile.                                     content publication. This contribution shifts the paradigm,
+                                                                allowing for automatic, context-aware moderation without
+                                                                the need for extensive labeled data, enhancing both the
+1.2 Research objectives                                        efficiency and scalability of hate mitigation efforts across
+                                                                diverse contexts.
+ Motivated by the above gaps, our goal is to develop alter-        In summary, the main focus of this paper is below:
+native solutions to content filtering and user bans before
+content is made public. Our approach aims to overcome           1. We propose SafeSpeech, an innovative, sustainable,
+these limitations by introducing an automated method that          and streamlined system that automatically identifies
+functions independently of large amounts of labeled data.          high-intensity hate words driving a model’s predictions.
+Deliberate and visionary awareness-raising among online            Requiring minimal annotation, SafeSpeech mitigates
+users can empower them to express their views without              hate speech on social media by replacing these harmful
+inadvertently promoting harm. For example, the statement           words with benign alternatives.
+in Bangla, “শাালাা ব�ংলাাদ�শ� মাা****" (English - “Shala        2. The proposed system is evaluated in different datasets of
+Bangladeshi mo******", Roman - “Shala Bangladeshi                  low-resourced Indian languages to test its performance.
+mo******") is a hate text, and our system will rewrite the      3. A comprehensive evaluation with Macro-F1 score,
+                                                                   Human Evaluation, and BERTScore has been done for
+Social Network Analysis and Mining (2024) 14:245                                                              Page 3 of 25 245
+
+F﻿ ig. 1  An example demonstrat-
+ ing the SafeSpeech system,
+ which is detecting hate texts,
+ identifying the word-level hate
+ intensity, and rewriting the text
+ with mitigated hate intensity.
+ It mitigates the hate text “শাালাা
+ ব�ংলাাদ�শ� মাা****" (where hate
+intensity is 0.3723, 0.0958,
+0.9231 for each word and
+classified as hate) to “অবশ্যযই
+ ব�ংলাাদ�শ� একটাা" (where hate
+ intensity is −0.1545, −0.909, −
+ 0.387 for each word and classi-
+ fied as non-hate)﻿
+
+
+
+
+   the system’s modules, i.e., MHSC , MHII and MHIM ,             methods (Table 2), hate intensity calculation, and mitiga-
+   respectively.                                                  tion (Table 3).
+4. An extensive error analysis has been presented at the end
+   of the paper.                                                  2.1 Hate speech classification
+
+The rest of the paper is structured as follows: Sect. 2 is the    The evolution of hate speech attributes has shifted resolu-
+existing works on hate speech classification, hate speech         tion strategies from traditional template matching to clas-
+classification for Indic language, explainable method, hate       sical machine learning methods and now to advanced deep
+intensity identification and mitigation. Section 3 explains the   learning techniques. Hate context detection techniques pri-
+methodology. Section 4 discusses the Experiments, which           marily rely on the use of discriminative classification meth-
+include datasets, settings, and results. Section 5 discusses      ods (like text classification) and explainable approaches. In
+error analysis, and Sect. 6 illustrates the conclusion.           hate speech detection, most of the work is done as text clas-
+                                                                  sification. Greevy and Smeaton (2004) takes challenges to
+                                                                  identify racism as the mere presence of specific indicator
+                                                                  words is not conclusive for recognizing racist texts, unlike
+2 Related work                                                   certain other text classification tasks. They explore three
+                                                                  distinct representations of a web page within the Support
+In this section, we explore prior research, with a par-           Vector Machines (SVM) (Cortes and Vapnik 1995) frame-
+ticular focus on hate speech classification (Table 1), hate       work, namely, bag-of-words, bigrams, and part-of-speech
+classification on Indic languages (Table 1), explainable          tags, considering various interpretations of what constitutes
+245   Page 4 of 25                                                                        Social Network Analysis and Mining (2024) 14:245
+
+Table 1  A summary of hate speech classification
+References                      Language focus                                Algorithm
+
+Greevy and Smeaton (2004)       English                                       SVM
+Cortes and Vapnik (1995)        English                                       SVM
+Kwok and Wang (2013)            English                                       Naive Bayes Classifier
+Burnap and Williams (2014)      English                                       Voted Ensemble
+Burnap and Williams (2016)      English                                       BOW and SVM
+Davidson et al. (2017)          English                                       TF-IDF and Logistic Regression
+Greevy and Smeaton (2004)       English                                       BOW, PoS tagging and SVM
+Liu and Forss (2014)            English                                       N-gram
+Waseem and Hovy (2016)          English                                       N-gram
+Mehdad and Tetreault (2016)     English                                       N-gram
+Chen (2011)                     English                                       Lexical Syntactic Feature
+Schmidt and Wiegand (2017)      English                                       SVM, RNN, Bootstraping
+Albadi et al. (2019)            English                                       N-gram and Gated RNN
+Dinakar et al. (2021)           English                                       Rule-based Jrip, Tee-based J48 and SMO (SVM)
+Djuric et al. (2015)            English                                       BOW and paragraph2vec
+Badjatiya et al. (2017)         English                                       CNN, LSTM and FastText
+Nobata et al. (2016)            English                                       N-gram, Word2Vec and comment2vec
+Djuric et al. (2015)            English                                       BOW and paragraph2vec
+Saksesi et al. (2018)           English                                       RNN
+Das et al. (2021)               English                                       Attention RNN
+Anand and Eswari (2019)         English                                       CNN and LSTM
+Paul et al. (2023)              English                                       CNN, BiLSTM and BERT
+Nagar et al. (2023)             English                                       Variational Graph Auto-encoder
+Maity et al. (2024)             English                                       BERT
+Singh et al. (2025)             English                                       BERT
+Bashar and Nayak (2020)         Hindi                                         Pre-Trained Word Vectors + CNN
+Mandl et al. (2019)             Hindi, German and English                     N/A
+Raj et al. (2020)               English, Hindi, German                        Glove+ FastText & CNN+BiLSTM
+Mandl et al. (2020)             Hindi, German, English, Tamil and Malayalam   N/A
+Modha et al. (2021)             Hindi, Marathi, English                       N/A
+Bhardwaj et al. (2020)          Hindi                                         BERT + SVM, MLP, Neural Networks
+Ghosh and Senapati (2022)       Hindi, Marathi, and Bangla                    BERT, RoBERTa, ALBERT, and DistilBERT + MLP
+Romim et al. (2020)             Bangla                                        Word2Vec, FastText, BengFastText + SVM
+Ghosh and Senapati (2024)       Hindi, Marathi, Bangla, Assamese and Bodo     BERT, RoBERTa, ALBERT, and DistilBERT + MLP
+Ghosh et al. (2023a)            Assamese and Bodo                             Word2Vec and Skip-Gram + SVM, LSTM, CNN and BERT
+                                                                               models
+Ghosh et al. (2023b)            Assamese                                      mBERT and Bangla-BERT + mBERT and Bangla-BERT
+Sharma et al. (2022)            Hindi-English                                 MuRIL BERT
+
+
+
+
+discriminatory language. In another study (Kwok and Wang              and more generic responses. In addition to the studies men-
+2013), a supervised machine learning methodology lever-               tioned, another popular method for automatic hate speech
+ages labelled data sourced from various Twitter (now, X)              detection relies on N-grams (Burnap and Williams 2016;
+accounts. The data is employed to train a binary classifier,          Davidson et al. 2017; Greevy and Smeaton 2004; Liu and
+distinguishing between the labels ‘racist’ and ‘nonracist’.           Forss 2014; Waseem and Hovy 2016). Assembling lists
+Burnap and Williams (2014) introduces a text classifier               of N words by connecting sequences of words is the most
+based on supervised machine learning. The classifier is               typical N-gram method. In this scenario, they tally up all
+trained and evaluated to differentiate between responses              the occurrences of expressions of size N. As a result, the
+characterized as hateful or antagonistic, with a specific             performance of classifiers can be enhanced by using this
+emphasis on those related to race, ethnicity, or religion,            information to understand the meaning of individual words
+Social Network Analysis and Mining (2024) 14:245                                                                   Page 5 of 25 245
+
+Table 2  A summary of explainable methods                           and violence based on religious beliefs. The authors created
+References                            Explanation method/ Model     the first public Arabic dataset for religious hate speech detec-
+                                                                    tion and three public Arabic lexicons with hate scores. They
+Yang et al. (2016)                    Rule-Based algorithm          analyze the dataset, highlighting the most targeted religious
+Wang et al. (2020)                    Hidden Markov Model (HMM)     groups and the origins of hateful tweets. The dataset is then
+Nguyen and Martínez (2019)            MonoNet                       used to train and evaluate seven classification models, incor-
+Li et al. (2018)                      Inherent Explanation (using   porating lexicon-based, n-gram-based, and deep learning
+                                        AutoEncoder and ProtoType
+                                                                    approaches to assess their generalization capabilities. TF-
+                                        Layer)
+                                                                    IDF (term frequency-inverse document frequency) is also
+Hase et al. (2019)                    Prototype Model
+                                                                    applied to sentiment classification problems (Dinakar et al.
+Bahdanau et al. (2014)                Bahdanau Attention
+                                                                    2021). The TF-IDF determines the significance of a word
+Vaswani et al. (2017)                 Transformer Model
+                                                                    inside a corpus of documents. To account for the fact that
+Madsen et al. (2022)                  Post-hoc Interpretability
+                                                                    some words appear more frequently than others in the cor-
+Ribeiro et al. (2016)                 LIME
+                                                                    pus, the frequency of the term is offset by the frequency of
+Lundberg and Lee (2017)               SHAP
+                                                                    the word in the corpus, setting it apart from an N-gram bag
+Binder et al. (2016)                  LRP
+                                                                    of words (e.g., stop words). Djuric et al. (2015) presents par-
+Shrikumar et al. (2017)               DeepLIFT
+                                                                    agraph2vec technique which can determine whether a user’s
+Springenberg et al. (2014)            Deconvolution
+                                                                    comment contains abusive or appropriate language and
+Agarap (2018)                         Guided Back-propagation
+                                                                    guess the message’s main word using FastText (Badjatiya
+Noh et al. (2015)                     Deconvolution Network
+                                                                    et al. 2017) embeddings. Texts, not individual words, must
+Sundararajan et al. (2017)            Integrated Gradients
+                                                                    be categorized, which presents a challenge for hate speech
+Clarke et al. (2023)                  Rule-by-Example
+                                                                    identification (Schmidt and Wiegand 2017). The problem
+                                                                    can be solved by averaging the word vectors in the text. This
+                                                                    approach, however, only works up to a certain point (Nobata
+Table 3  A summary of hate intensity calculation and mitigation     et al. 2016). Some authors suggest comment embeddings
+References                      Hate mitigation approach
+                                                                    get around this issue (Djuric et al. 2015). A recurrent neural
+                                                                    network (RNN ) is a neural network that uses the results of
+Masud et al. (2022)             Paraphrasing Hate Spans             the previous phase as input for the one being performed now.
+Meng et al. (2023)              DRAGNET++                           Saksesi et al. (2018) use RNN to classify hate speech in the
+Dahiya et al. (2021)            DESSERT                             text. The Disadvantage of RNN is that the gradient descent
+Davidson et al. (2017)          Crowd-sourced Hate Speech Lexicon   problem does not improve accuracy after a certain time for
+Wiegand et al. (2018)           Domain-independent Lexicon          the longer texts. Das et al. (2021) used long short-term mem-
+Hallinan et al. (2023)          MARCO Detoxification                ory networks (LSTM). Anand and Eswari (2019) use LSTM
+                                                                    and CNN with and without word embedding to classify
+                                                                    abusive comments. To address this, the authors Paul et al.
+better. N-grams can also be used with characters or syllables       (2023) developed a new code-switched dataset from Twitter,
+in place of words. This method is less affected by occasional       annotated with binary labels. They employed machine learn-
+changes in spelling than others. Regarding abusive language         ing (SVM, Logistic Regression) and deep learning models
+identification, character N-gram features were more helpful         (MLP, CNN, BiLSTM, BERT) to detect cyberbullying in
+than word N-gram features (Mehdad and Tetreault 2016).              English-Hindi code-switched text. Their proposed model
+However, there are drawbacks to using N-grams. A potential          combines hand-crafted features with sequential and seman-
+drawback is that even closely related words can be far apart        tic patterns generated by advanced deep neural networks.
+in a text (Burnap and Williams 2016), and solutions to this         The authors Nagar et al. (2023) propose a novel hate speech
+issue, like increasing the N value, slow down processing            detection method on Twitter that integrates textual, social
+performance (Chen 2011). Research also shows that a larger          context, and user language features. Their framework, using
+N (≥ 5) improves performance over smaller N values (1 or            a Variational Graph Auto-encoder, jointly learns unified
+3 g) (Liu and Forss 2014). According to a survey (Schmidt           features by combining text content with social context and
+and Wiegand 2017), N-gram features are widely regarded              profile information. Designed for flexibility, the framework
+as highly predictive in the problem of automatic detection          allows any text encoder to be incorporated, accommodating
+of hate speech. However, they show the most promise when            emerging language models. The authors Maity et al. (2024)
+used with other characteristics. Authors Albadi et al. (2019)       explored whether sentiment information improves hate
+present the first work in recognition of Arabic tweets using        speech detection (HD) in the Thai language and compared
+inflammatory and dehumanizing language to incite hatred             the effectiveness of feature engineering versus multitasking
+245   Page 6 of 25                                                                    Social Network Analysis and Mining (2024) 14:245
+
+for sentiment-aware HD. Their findings confirmed that sen-        classification on ‘hate’ and ‘non-hate’, i.e., Bodo and Assa-
+timent information enhances HD performance and high-              mese (Ghosh et al. 2023a, b).
+lighted the comparative strengths of the two approaches. In          For low-resourced languages, multilingual models like
+multilingual societies like India, where code-switched texts      mBERT or MuRIL are often used, but they lack the preci-
+dominate the internet, detecting online bullying is more          sion of models tailored to specific languages. Additionally,
+challenging than in monolingual contexts. The authors Singh       linguistic diversity, dialectal variations, and code-switching
+et al. (2025) propose a curated high-quality dataset of 12,698    make it harder to detect hate speech effectively. Researchers
+Hindi-English code-mixed YouTube comments and replies             must often rely on methods like data augmentation, transfer
+for detecting misogynistic attitudes. The dataset supports        learning, or cross-lingual techniques to improve accuracy.
+two tasks: identifying content as optimistic, pessimistic, or     Yet, the lack of specialized resources still poses a substantial
+neutral and categorizing comments as suggestions, apprecia-       barrier compared to English-focused hate speech detection
+tion, criticism, offensive, or none. They applied a range of      systems. Now, explainable methods are crucial in AI and
+algorithmic models, including machine learning, deep learn-       machine learning because they help us understand how a
+ing, and transformer-based techniques.                            model arrives at its predictions or decisions. This is espe-
+   Hate Speech classification in English benefits from exten-     cially important for sensitive applications like hate speech
+sive resources, including large labeled datasets, pre-trained     detection, where the stakes are high, and errors can have
+language models like BERT, and a variety of linguistic tools.     serious consequences. It also helps in debugging the model
+Due to the widespread use of English online, researchers          by identifying biases or errors in predictions, which is essen-
+have access to ample data, enabling high accuracy in detect-      tial for improving model fairness and ethical standards. So,
+ing various forms of hate speech, including nuanced expres-       in the next part, our discussion will be on State-of-the-art
+sions like slang, sarcasm, and coded language. In contrast,       explainable methods.
+hate speech classification in low-resource languages faces
+significant challenges due to limited datasets and fewer avail-   2.3 Explainable method
+able language models. In the next part, we shall discuss the
+works on Hate Speech Classifications on Indic languages.          Efforts to determine the significance of explainability have
+                                                                  encountered certain limitations. The majority of explanation
+2.2 Hate speech classification for Indic language                methods rely primarily on rule-based models, prototype-
+                                                                  based models, and attention-based models. The rule-based
+Bashar and Nayak (2020) used Word2Vec word embedding              models operate through sequences of conditional (such as
+with Convolutional Neural Network (CNN) to classify hate          if …else) rules. Yang et al. (2016) use a set of rules that
+comments in the Hindi language (HASOC dataset) (Mandl             yield a probabilistic classifier optimizing over rule lists
+et al. 2019) and scored the highest macro F1 score. Raj et al.    through a mix of theoretical bounds. Risk scores, commonly
+(2020) scored the highest macro F1 score utilizing CNN            utilized in fields like medicine and criminal justice, offer
+and Bidirectional Long Short-Term Memory (BiLSTM) in              decision-makers a comprehension of results. For instance,
+a hate speech shared task (Mandl et al. 2020). In another         in the work Wang et al. (2020), Risk scores are employed to
+hate speech Hindi shared task (Modha et al. 2021), the best       identify ‘at-risk’ patients in real-time scenarios. Nguyen and
+submission was achieved the highest Macro F1 fine-tuning          Martínez (2019) established monotonicity between features
+Multilingual-BERT. In the paper Bhardwaj et al. (2020),           and outputs, facilitating the independent analysis of a single
+they used the pre-trained multilingual BERT (m-BERT)              feature’s impact on output, irrespective of other features.
+model for computing the input embedding on the Hostil-            In recent work on prototype-based models, Li et al. (2018)
+ity Detection Dataset (Hindi) later SVM, random-forest,           introduced a novel architecture by adding a special proto-
+multilayer neural networks, logistic regression models            type layer in the deep network that naturally explains its
+are used as classifiers. In coarse-grained evaluation, SVM        reasoning for each prediction. The prototypes are learned
+reported the best-weighted F1 score. Sharma et al. (2022)         during training; the learned network naturally explains each
+tackle the code switch language i.e., Hindi-English fine-         prediction. Hase et al. (2019) utilize hierarchically organized
+tuning MuRIL language model. Ghosh and Senapati (2022)            prototypes to classify the objects at every level in a prede-
+present a detailed comparison of mono and multilingual            fined taxonomy, giving distinct explanations at each level
+transformer models with cross-language evaluation on the          in a predefined taxonomy. Attention-based models are first
+Hindi (Mandl et al. 2019), Marathi (Modha et al. 2021)            introduced by Bahdanau et al. (2014). They extended the
+and Bangla (Romim et al. 2020) datasets. Later, the work is       idea of a fixed-length vector in neural machine translation
+extended to two more datasets, Bodo and Assamese (Ghosh           to automatically search for the parts of a source text relevant
+and Senapati 2024). Machine learning and deep learning            to predicting a target word. Vaswani et al. (2017) introduced
+methods are applied to new low-resourced datasets for text        the idea of a self-attention mechanism relating different
+Social Network Analysis and Mining (2024) 14:245                                                                 Page 7 of 25 245
+
+positions of a single sequence to compute a representation        propose hate speech normalization to provide users with a
+of the sequence. Several post-hoc-based explanation algo-         stepping stone towards non-hate. They manually created a
+rithms (Madsen et al. 2022) have been introduced to explain       parallel corpus of hate texts and their counterparts (less hate-
+the black-box nature of deep-learning models. One such            ful). The work introduced a hate speech normalization model
+technique is LIME (Ribeiro et al. 2016), which can explain        with three stages—stage 1 measures the hate intensity of
+any classifier’s predictions in an interpretable and faithful     the original post; stage 2 identifies the hate span(s) within
+manner. Another popular approach is SHAP (Lundberg and            it; and stage 3 reduces the hate intensity by paraphrasing
+Lee 2017), which calculates the Shapley value using mul-          the hate spans. Hallinan et al. (2023) present MARCO—an
+tiple observations. The work presents a unified framework         algorithm designed for detoxification. MARCO merges con-
+for interpreting the predictions. Several feature attribution     trollable generation and text rewriting techniques by employ-
+algorithms use saliency maps, such as Layer-Wise Relevance        ing a Product of Experts alongside autoencoder language
+Propagation (LRP) (Binder et al. 2016), DeepLIFT (Shri-           models (LMs). The algorithm utilizes likelihoods derived
+kumar et al. 2017), Guided Backpropagation (Springenberg          from a non-toxic language model (expert) and a toxic lan-
+et al. 2014), and many others. LRP allows the decomposition       guage model (anti-expert) to identify words suitable for
+of a deep neural network’s prediction computed over a sam-        masking and replacement. They estimate the effectiveness
+ple, like a text, into a relevance score for input embeddings.    of their approach across various datasets, focusing on sub-
+DeepLIFT(Deep Learning Important Features) breaks down            tle toxicity and microaggressions. The results demonstrate
+a network’s output prediction on a specific input by back-        superior performance compared to baseline methods based
+propagating the contributions of all the neurons in the net-      on automated metrics. Furthermore, in human evaluations,
+work to every feature of the input. It compares each neuron’s     MARCO’s rewrites are favored at a rate 2.1 times higher
+activation to its reference activation and assigns contribution   than alternatives.
+scores according to the difference. Guided Backpropagation            Based on our comprehensive literature review, we identi-
+combines vanilla backpropagation at ReLUs (Agarap 2018)           fied research gaps in Hate Intensity Identification and Hate
+and DeconvNets (Noh et al. 2015). It visualizes the gradient      Intensity Mitigation. In the area of Hate Intensity Identifica-
+for the input image to capture pixels detected by the neurons.    tion, prior studies such as by Meng et al. (2023) have relied
+Sundararajan et al. (2017) study the problem of attributing       heavily on manually annotated data, tagging hate intensity
+the prediction of a deep network to the input features. They      for specific words. For Hate Intensity Mitigation, previous
+identified two axioms- sensitivity and implementation invar-      research (Masud et al. 2022) has typically required super-
+iance, that attribution methods should satisfy. They showed       vised training on annotated datasets to detect hate spans and
+that the most well-known attribution methods do not satisfy       reduce hate intensity. A key limitation of this approach is
+these axioms. They used this axiom to design the new attri-       its dependence on a hate-tagged corpus, which is costly and
+bution method called integrated gradient (IG). Clarke et al.      challenging to compile. Addressing these gaps, our aim is
+(2023) presents a novel exemplar-based contrastive learning       to develop alternative solutions to content filtering and user
+approach, i.e., the Rule By Example (RBE) for learning from       bans prior to content publication. Our work seeks to address
+logical rules for moderation of textual content.                  these limitations by proposing an automatic approach that
+                                                                  operates without the need for such extensive labeled data.
+2.4 Hate intensity identification and mitigation
+
+As time progresses, requirements evolve, shifting from mere       3 Methodology
+hate speech detection to proactive hate mitigation and, in
+some cases, complete elimination. What once was enough            This section presents our SafeSpeech model for hate inten-
+is now replaced by more robust solutions, keeping pace with       sity mitigation of social media texts. Figure 2 provides a
+the changing needs. Now, our discussion will focus on hate        high-level overview of the SafeSpeech model.
+intensity mitigation. The authors Meng et al. (2023) employ
+a weighted sum of two measures (Dahiya et al. 2021) to cal-       3.1 SafeSpeech
+culate hate intensity for a hate text, which includes the prob-
+ability that a reply is hateful, as determined by a state-of-     SafeSpeech a three-module pipeline that classifies hate
+the-art hate speech detection model (Davidson et al. 2017),       texts, identifies the most hateful words via intensity meas-
+and the average score of all words in the reply derived from      urements and mitigates the hate intensity in the texts.
+a model-independent hate lexicon comprising 2,895 words,          Consider an input instance x ∈ D of dataset D consist-
+as proposed in Wiegand et al. (2018). To reduce the sever-        ing of m words. Our objective is threefold. Firstly, we
+ity of hate speech on online posts, a novel task, the hate        seek to establish whether the input x meets the criteria
+intensity reduction task, is introduced Masud et al. (2022)       for hate speech. Secondly, upon identification of hate
+245   Page 8 of 25                                                                        Social Network Analysis and Mining (2024) 14:245
+
+Fig. 2  SafeSpeech is a three-
+module pipeline model. The
+MHSC part classifies hate text,
+and MHII identifies contextually
+influenced hate words; later,
+MHIM mitigates hatefulness
+
+
+
+
+intensity, we aim to transform the input text (h alias x)            replace approach, we aim to mitigate the hate intensity
+into non-hateful text ( h′ ), lastly. To achieve this, three         present in the text. This process transforms the origi-
+key modules are introduced in the proposed method—(1)                nal hate text h into a mitigated version, denoted as h′
+Hate Speech Classification ( MHSC ), (2) Hate Intensity              = MHIM(x, h, h+wrd ).
+Identification ( MHII ), and (3) Hate Intensity Mitigation
+( MHIM ). The algorithm 1 shows the steps, which include         3.2 SafeSpeech‑HSC module
+all three modules.
+                                                                 The MHSC module identifies hate texts through the trans-
+• Hate Speech Classification Initially, it assesses              former-based model.
+  whether the input text (x) qualifies as hate text. Sub-
+  sequently, upon successful classification of hate text h
+  ( x → h ), the next module will be executed; this module       3.2.1 Objective
+  is denoted as h = MHSC(x, y).
+• Hate Intensity Identification The module calculates             MHSC takes input from a dataset and processes it through a
+  intensity scores hint for each word hwrd . These scores        transformer-based model, which generates contextual fea-
+  highlight the words significantly impacting the mod-           ture representation. MHSC is to determine whether a given
+  el’s prediction, determining each word’s influence on          text is Hate or Non-hate. The dataset, D , comprises n
+  hate speech. We selectively consider only those words          texts (instances), represented as {x1 , x2 , x3 , … , xi , … , xn },
+  h+wrd with positive intensity scores h+int , this process is   where xi represents the ith text. The text xi is represented as
+  denoted as h, h+wrd = MHII(h).                                 xi = {w1 , w2 , w3 , … , wj , … , wm }, where m is the length, and
+• Hate Intensity Mitigation This module focuses solely           wj denotes the jth word of xi . The dataset can be defined as
+  on the hate text h and h+wrd . Utilizing the [𝙼𝙰𝚂𝙺] and        D = {(x1 , y1 ), (x2 , y2 ), (x3 , y3 ), … , (xi , yi ), … , (xn , yn )}, where
+Social Network Analysis and Mining (2024) 14:245                                                                  Page 9 of 25 245
+
+each tuple consists of the text ( xi ) and its corresponding         Fig. 3  Tansformer encoder layer
+label ( yi ). The label indicates whether the text is Hate or
+Non-hate. In other words, D = {(xi , yi )}ni=1, where yi is
+either Hate (1) or Non-hate (0). This task is a binary
+classification problem, aiming to maximize the objective
+function in Eq. 1.
+          ( n                )
+             ∏
+arg max          P(yi |xi ;𝜃)                             (1)
+    𝜃       i=1
+
+where xi is a text with a tagged label yi to be predicted.
+𝜃 are the model parameters that require optimization. The
+process involves creating a classifier to categorize texts into
+two classes, i.e., training the classifier on the training dataset
+where the model learns from labelled data, adjusts all param-
+eters to make accurate predictions, and then tests on unseen
+data to evaluate its performance on the validation dataset to
+ensure its reliability for real-world applications.
+
+                                                                     tokens are words or subwords. Final Embedding ei (2) used
+3.2.2 Preprocessing                                                 by model architecture are the sum of token embedding, posi-
+                                                                     tional embedding as well as segment embedding. So, the
+ We applied a few preprocessing steps to clean the dataset           final embedding will be
+and improve its quality for better performance before pass-
+ing the data to the transformer model for fine-tuning. The
+                                                                     ei = toki + posi + segi                                   (2)
+transformer model does not require extensive preprocessing,          The final embeddings are subsequently inputted into deep
+so we perform elementary preprocessing on the text. This             bidirectional layers to generate output. This output com-
+includes removing any hyperlinks or links that start with            prises hidden state vectors, each with a predetermined size,
+‘www’, ‘http’, or ‘https’, mentions that begin with ‘@’, new-        corresponding to every token in the input sequence. Figure 3
+line characters (‘∖n’), and most punctuation marks (except           illustrates the Transformer encoder layer, where Multi-Head
+full stops (‘.’), commas (‘,’), and question marks (‘?’)). If        Attention consists of multiple attention mechanisms operat-
+necessary, we also convert class labels to unique numerical          ing in parallel, each referred to as a head. The Feed Forward
+values like Hate → 1 and Non-hate → 0. In each pair                  component is a position-wise neural network. The Add &
+(xi , yi ), the text xi is split into individual tokens based on     Norm operation represents a residual connection followed by
+wordpiece (Sennrich et al. 2015). During tokenization, we            normalization applied after the feedforward network.
+incorporate [CLS] (stands for classification) and [SEP]
+(stands for separator) tokens at the beginning and end of            3.2.4 Architecture
+each input text, respectively.
+                                                                      Our study employs two types of pre-trained transformer-
+                                                                     based language models. Multilingual model: Google-
+3.2.3 Input representation                                          MuRIL (Khanuja et al. 2021) is a BERT model pre-trained
+                                                                     on the dataset of 17 Indian languages and their transliterated
+Transformer-based models take input ( xi) with token embed-          counterparts, including monolingual and parallel segments.
+ding ( toki ), positional embedding ( posi ), and segment            Monolingual model: l3cube-pune/hindi-bert-v2 (Joshi
+embedding ( segi ) for each token which includes [CLS]               2022a), l3cube-pune/marathi-roberta Joshi (2022b), l3cube-
+and [SEP]. Token embedding can transform tokens into a               pune/assamese-bert (Joshi 2022a), l3cube-pune/tamil-
+vector representation of a fixed 768 dimension by querying           bert (Joshi 2022a), l3cube-pune/telugu-bert (Joshi 2022a)
+a token embedding matrix, i.e. xi is embedded as toki . Posi-        and l3cube-pune/bengali-bert (Joshi 2022a) are used to see
+tional embeddings contain information about the position             monolingual performance on the datasets. These models are
+of tokens in sequence, i.e., posi , segment embedding stores         trained on a particular language dataset.
+the text number represented in a vector i.e., segi , where the
+245   Page 10 of 25                                                                            Social Network Analysis and Mining (2024) 14:245
+
+3.2.5 Fine‑tuning                                                      These attribution scores hatrb are then normalized, producing
+                                                                        the final hate intensity measure, hint . We employ a post-hoc
+ The embedding representation ei is fed to the pre-trained              approach in our experimental framework to achieve this objec-
+models. BERT in Eq. 3 consists of 12 transformer layers, and            tive. The first target is calculating the attribution scores for each
+all the layers perform multi-head self-attention operations             token (htok) of h. IGs leverage two key inputs: (a) the input text
+as well as position-wise full feedforward network linked to             (for us, it’s h) and (b) the baseline text(h̃ ). The baseline text is
+calculate the contextual embeddings on ei , where oi is the             carefully chosen to ensure that the model’s output is neutral at
+output of the BERT encoder.                                             that point. For the input h and the baseline input h̃ , we assess the
+                                                                        contribution of each token embedding to the model’s predicted
+oi = BERT(ei )                                                   (3)    class probability. This allows us to determine the attribution
+We extract the embedding for the [CLS] token from the                   for each component of the embedding vector and compute the
+contextual embedding ei ([𝙲𝙻𝚂]). After encoding the input               overall attribution of a token by averaging these values. The
+sequence with BERT, in the Eq. 4, the special token [CLS]               formula used to calculate the IGs is given by Eq. 7,
+is used to represent the entire sequence. The output corre-                                                1
+                                                                                                              𝜕F(h̃ + 𝛼 × (h − h))
+                                                                                                                               ̃
+                                                                                                         ∫𝛼=0
+sponding to the [CLS] token is linearly transformed using               IGj,k (h) = (wj,k − w̃ j,k ) ×                             d𝛼      (7)
+a linear layer (referred to as Linear here). The softmax func-                                                       𝜕wj,k
+tion is then applied to obtain probabilities across different
+                                                                        where 𝛼 is a scalar in the range [0, 1], and 𝜕F(h) is the gradient
+classes. In Eq. 5, if the value of ŷi (represents the predicted                                                     𝜕w     j,k
+
+class for the input sequence which determines the index of              of F(h) (represents a deep network) along the kth token, here
+the class with the highest probability ) is equal to 1, then            wj,k ∈ wj . The attribution scores hatrb then normalized to use
+xi ∈ h and the second subtask will be executed; otherwise               it as hate intensity hint for words hwrd.
+xi is a not hate text.
+                                                                        3.3.2 Attribution scores calculation
+pi = softmax(Linear(oi [𝙲𝙻𝚂]))                                   (4)
+                                                                         After fine-tuning and predicting hate texts, we detect the con-
+ŷi = argmax(pi )                                                (5)    text words that influence a model to classify a text as hate. To
+                                                                        attribute the prediction of the model, we use IGs. We tokenized
+The cross-entropy loss is calculated between the predicted              h following the rules of the workpiece and added [CLS],
+probability distribution and the true label distribution. To            [SEP] for h and set h̃ as the size of h with zeros. h̃ serves as
+minimize the loss function, we train the network. The loss              a reference input, a starting point to calculate the attribution of
+function 6 is shown below:                                              each feature to the model’s prediction. In this case, we use a
+              n     c                                                   sequence of padding tokens as the baseline. Get the embed-
+           1 ∑∑
+Loss = −            y log(pi,z )                                 (6)    dings of the h and h̃ , then generate a series of text inputs that
+           n i=1 z=1 i,z
+                                                                        gradually move from the h̃ to the h. For each intermediate text
+                                                                        input, we calculate the gradient of each layer concerning the
+where n is the total number of instances in D , c is the num-
+                                                                        preceding one, moving from the classifier layer to the input
+ber of classes, i.e., two for our task. For the sample i, the
+                                                                        layer in sequence. We used the chain rule to determine the
+true label yi,z is 1 if i belongs to class c, otherwise 0. pi,z is
+the predicted probability and the sample i belongs to class             gradient 𝜕F(h)
+                                                                                   𝜕w
+                                                                                       of the model’s predicted class probability for the
+                                                                                     j,k
+
+c. Backpropagation computes the loss gradients. The Adam                input text. We then summed these gradients across the entire
+optimization algorithm helps to update parameters through-              path from the baseline to the input text, yielding an attribution
+out the training for multiple epochs to minimize the loss.              value for each entry in the embedding vector. To determine the
+We save the trained model and consider the hate text h for              attribution for the tokens of the input text, we averaged the
+further experimentation. Hate_Training function in the                  attributions related to their embeddings. The Eq. 8 defines the
+algorithm 1 (line no. 11) resembles this subtask.                       task correctly as the integral of integrated gradients can be
+                                                                        efficiently approximated via a summation.
+3.3 Hate intensity identification (HII)                                                                      ̃ + × (h − h))
+                                                                                                         s 𝜕F(h
+                                                                                                         ∑
+                                                                                                                     l   ̃
+                                                                                                                                      1
+                                                                        IGj,k (h) = (wj,k − w̃j,k ) ×            s
+                                                                                                                                  ×        (8)
+                                                                                                                    𝜕wj,k             s
+3.3.1 Objective                                                                                         l=1
+
+                                                                        where s is the number of steps (for our tasks it is 50), and
+ This module is designed to compute the word-level hate inten-          l = 1, … , s. So, 𝛼 = [0, 1s , 2s , … , 1]. For each token, the attri-
+sity, denoted as hint. It begins by utilizing the predicted hate text   bution score is calculated, i.e., a(wj,k ) ∈ hatrb.
+h to derive attribution scores hatrb for each hate word in hwrd .
+Social Network Analysis and Mining (2024) 14:245                                                                                  Page 11 of 25 245
+
+3.3.3 Word level attribution scores
+
+ As the sub-word tokens have no semantic sense, we are sum-
+ming the attribution score of the sub-word tokens to calcu-
+late the attribution scores for each word wj in the hate text h,
+i.e., hatrb = {a([𝙲𝙻𝚂]), a(w1 ), a(w2 ), … , a(wj ), … , a(wm ), a([𝚂𝙴𝙿])},
+where a(wj ) is the attribution score of the word wj of the
+hate text h.                                      (                       )
+    In all the attribution scores hatrb = h−atrb ∪ h0atrb ∪ h+atrb
+and hatrb ∈ ℝm+2 , positive attribution values ( h+atrb ) for fea-
+tures indicate those features contributed to the model’s pre-
+dicted class, while negative values ( h−atrb ) suggest features
+acted against it. A zero attribution ( h0atrb ) value implies the
+features didn’t significantly influence the model’s prediction
+for that particular input.
+
+
+3.3.4 Normalizing attribution scores
+
+ However, word level attribution score may not correlate                      F﻿ ig. 4  This is a geometric interpretation of normalized attribution
+with the overall semantic (hate or non-hate) of the sentence.                  scores of three hate texts: A [0.3723, 0.0958, 0.9231], B [0.9489, −
+For example, a(wj ) could be positive while the sentence is                    0.3140, −0.0277], C [−0.1545, −0.9090, −0.3870]. Here, A, B and
+                                                                              C are - “শাালাা ব�ংলাাদ�শ� মাা****", hate text with low hate intensity
+classified as negative (non-hate). To solve this issue, we                    (1st iteration) - “শাালাা ব�ংলাাদ�শ� একটাা" and final non-hate text (last
+modify the word attribution score in Eq. 9 as follows:                         iteration) - “অবশ্যযই ব�ংলাাদ�শ� একটাা". Note that, the green-shaded
+                                                                               region of the sphere represents the area where the texts contain no
+a� (wj ) = a(wj ) ∧ ŷi                                               (9)      hate words﻿
+
+where ŷi is the class label of the sentence h and ∧ is the
+AND operation. It corrects the word level attribution score                   intensity of a text h can be defined in Eq. 11 i.e., relative to
+in the following sense: A positively attributed word (hate)
+                                                                              a reference point h0 (− √1 , − √1 , − √1 ) of the same word
+in a non-hate (classified by the model) sentence should be                                                    3      3      3
+treated with non-hate semantics while a negatively attributed                 length as the spherical distance between texts:
+word (non-hate) should remain non-hate always. The case,
+                                                                              I(h) = arccos(A(h) ⋅ A(h0 ))                                       (11)
+when the model predicts a sentence as hate text but attributes
+every word in the sentence as non-hate, will not arrive as                    Similarly, we can measure hate intensity differences between
+IG satisfies completeness axiom (Sundararajan et al. 2017)                    three texts. Figure 4 shows the geometrical interpretation of
+and our baseline is zero. Again for each hate text from h, we                 normalized attribution scores and an example of intensity
+normalize the resultant score ( a� (wj )) of the word wj within               differences between three texts i.e., A - “শাালাা ব�ংলাাদ�শ�
+that text as follows in Eq. 10:                                               মাা****” (English - “Shala Bangladeshi mo******”, Roman
+                                                                              - “Shala Bangladeshi mo******”), B - “শাালাা ব�ংলাাদ�শ�
+                a� (wj )
+a� (wj ) → �                  ∶= ã (wj )                                     একটাা” (English - “Shala Bangladeshi one”, Roman - “Shala
+               ∑m �         2
+                                                                     (10)     Bangladeshi akta”) and C - “অ ব শ্যয ই ব�ং লাা দ� শ�
+                j=1
+                    a  (wj )
+                                                                              একটাা” (“Definitely a Bangladeshi one”, Roman - “Aboshyoi
+This forces the attribution vector A(h) = (̃a(wj ))m   for an                 Bangladeshi ekta”).﻿
+                                                   j=1
+entire text h to lie on the unit (m−1)-sphere Sm−1, where m                       This part gives h and hate words (h+wrd ) which have normal-
+represents the number of words in the text. Now that the                      ized positive attribution scores, i.e., positive hate intensity
+attribution vectors for each text with a word length of m lie                 (h+int ) with indices w.r.t h+wrd as output. The Norm_Attribu-
+                                                                              tion function (algorithm 1: line no.27) works based on the
+on Sm−1, we aim to define overall hate intensity (using the
+unit sphere) to compare two hate texts. The overall hate                      above theory.
+245   Page 12 of 25                                                                       Social Network Analysis and Mining (2024) 14:245
+
+
+3.4 Hate intensity mitigation (HIM)                                        Top 𝜅 selection and mask‑replace words
+                                                                      3.4.3 
+
+Besides detecting hate text and hate words, mitigating hate            Top 𝜅 words (0.30 of h+wrd ) are taken, temporarily ‘[MASK]’
+intensity is also one of our key objectives. In the proposed          those words of the h as well as added [CLS] at the begin-
+SafeSpeech, the MHIM module is primarily responsible for              ning and [SEP] at the end of the text. The selected candi-
+this hate intensity mitigation task.                                  dates are masked with [MASK] token which returns hmask .
+                                                                      hmask was then employed in the trained mlm_model to cal-
+3.4.1 Objective                                                      culate the Eq. 14.
+
+MHIM takes x, h, h+wrd as input and incorporates a self-super-
+                                                                      p(wj ∣ hmask )                                                 (14)
+vised learning technique, i.e., MLM, on x. The aim behind             where jth word ∈ hmask is a masked. MLM is to predict
+using MLM is to calculate the likelihood (Eq. 12) and under-          potential alternatives for the masked words. We generate
+stand the context of tokens ta and their relationships with other     each masked word’s top 10 potential alternative words wrplc.
+tokens in a given input x = {ta }a=1,
+                                  q
+                                                                      The top 10 alternative normalized texts are created from
+                                                                      wrplc, i.e., hnorm. In the algorithm, step 13 to 14 step explains
+p(ta ∣ [𝙲𝙻𝚂], t1 , … , ta−1 , [𝙼𝙰𝚂𝙺], ta+1 … , tq , [𝚂𝙴𝙿])     (12)
+                                                                      the above. Out of hnorm texts, only the best BERTScore val-
+where [MASK] is a masked token over the ath word. The                 ued (Zhang et al. 2019) text is considered to be the most
+trained mlm_model will be used to fulfill the mitigation              promising substitute, denoted as h′, in Eq. 15.
+approach i.e., replacement of the [MASK] words by generat-
+ing h′ (the normalized form of h) whose sentiment yi will be
+                                                                      h� = argmax(FBERTScore (hnorm , h))                            (15)
+changed to 0 by reducing the intensity in likelihood (Eq. 13).
+p(yi = 0 ∣ [𝙲𝙻𝚂], w1 , w2 , … , replace, … , wm , [𝚂𝙴𝙿])       (13)   3.4.4 Iterative mitigation
+
+                                                                       We follow the iterative approach to check whether the
+3.4.2 Preprocessing                                                  generated h′ becomes non-hate text by mitigating its inten-
+                                                                      sity, such as passing the h′ to saved classification model of
+ To perform MLM training, we meticulously clean the dataset           MHSC for the prediction to check Eq. 5. If the ŷi becomes
+D . We remove all the punctuation, URLs, and user names.              zero, then h′ is normalized; else, repetition of step Attribu-
+Furthermore, we replace ‘@’ with no space, convert letters to         tion Scores Calculation of Sect. 3.3 to Top 𝜅 selection and
+lowercase, and fill in the missing values. Similar tokenization       mask-replace words of Sect. 3.4 until prediction of hate text
+is performed as Sect. 3.2 with truncation and padding [PAD]           becomes zero (iteration ≤ 5). For example, consider Fig. 4,
+up to a maximum length of 512.                                        where A (hate text), B (hate text after the 1st iteration), and
+    Through MLM objective, texts {x1 ∪ x2 ∪ ⋯ ∪ xn } ∈ D              C (non-hate text after the 2nd iteration) represent three texts
+will be employed to the pre-trained MLM models, dur-                  processed through iterative refinement, with the number of
+ing fine-tuning 15% of input texts are randomly masked                iterations = 2. Here, we found the desired non-hate text from
+([MASK]) except [CLS], [SEP], or [PAD]. Here, the                     hate text in just two iterations only.
+models are used the same as mentioned in Sect. 3.2.
+
+
+
+
+Table 4  Class-wise distribution     Dataset                 Hate                            Non-hate                             Total
+analysis of instances for
+HASOC, MACD, and BD-SHS                                      Train    Val         Test       Train          Val       Test
+datasets
+                                     HASOC-Hindi             2,469    –           605        2,196          –         713         5,983
+                                     HASOC-Marathi           669      –           207        1,205          –         418         2499
+                                     MACD-Hindi              10,527   3464        3496       9656           3264      3232        33,639
+                                     MACD-Tamil              8302     2824        2795       9698           3176      3205        30,000
+                                     MACD-Telugu             9310     3099        3194       8690           2901      2806        30,000
+                                     BD-SHS-Bengali          19,324   2416        2416       20,900         2612      2613        50,281
+Social Network Analysis and Mining (2024) 14:245   Page 13 of 25 245
+
+Algorithm 1  SafeSpeech
+245   Page 14 of 25                                                                     Social Network Analysis and Mining (2024) 14:245
+
+
+4 Experiments                                                   are well-balanced and human-annotated, and comments have
+                                                                 been sourced from a popular social media platform: Share-
+This section includes all the experiments on six benchmark       Chat. MACD contains the training, validation, and test split
+datasets, i.e., two HASOC, three MACD, and BD-SHS, the           in CSV format for all the languages, including Hindi, Tamil,
+experiment settings, and the results of MHSC , MHII , and        Telugu, Malayalam, and Kannada. The dataset contains two
+MHIM.                                                            labels - 0 (for abusive comments) and 1 (for non-abusive
+                                                                 comments). We Used the Hindi, Tamil, and Telugu datasets
+                                                                 of MACD for our experiments.
+4.1 Datasets
+                                                                 4.1.3 BD‑SHS
+Our experiments involve datasets in five Indian languages:
+Hindi, Marathi, Tamil, Telugu, and Bengali, for both hate
+                                                                 BD-SHS-Bengali dataset (Romim et al. 2022) is created by
+detection and mitigation. To ensure wide coverage, we
+                                                                 collecting the Bengali article from various sources, includ-
+incorporate three state-of-the-art datasets: the HASOC
+                                                                 ing a Bengali Wikipedia dump, Bengali news articles like
+(Hate Speech and Offensive Content Identification) data-
+                                                                 Daily Prothom Alo, Anandbazar Patrika, BBC, news dumps
+set (Mandl et al. 2019), MACD (Gupta et al. 2024), and
+                                                                 of TV channels (ETV Bangla, ZEE news), social media
+BD-SHS (Romim et al. 2022). The class distribution analysis
+                                                                 (X™, Facebook™pages and groups, LinkedIn™), books,
+for instances in these six datasets is provided in Table 4.
+                                                                 and blogs. The raw text corpus consists of 250 million arti-
+                                                                 cles. This dataset consists of 30,000 instances, where 10,000
+4.1.1 HASOC                                                     instances belong to the hate category, and 20,000 instances
+                                                                 belong to non-hate. Hates are further classified as political,
+HASOC-Hindi (2019) (Mandl et al. 2019), and HASOC-               personal, gender abusive, geopolitical, or religious hate.
+Marathi (2021) (Modha et al. 2021) is sampled from
+X™ and Facebook™ using hashtags and keywords. The                4.2 Settings
+underlying task of these two dataset is to classify the tweets
+into two classes (Sub-task A is a coarse-grained binary clas-    We have reported all hate detection results after 5-fold cross-
+sification): hate and offensive (HOF) and non-hate (NOT).        validation. At the training time, early stopping is used for
+HOF indicates that a post contains hate speech, offensive        the stopping criteria (Patience= 10). All hyper-parameters
+language, or both. NOT implies no hate speech or other           are tuned on the validation partition of each dataset. All pre-
+offensive material in this post. Training and test data are      trained models are downloaded from Huggi​ng Face (Wolf
+provided separately.                                             et al. 2020).
+
+4.1.2 MACD                                                      1. For the classification of MHSC training, AdamW opti-
+                                                                    mizer is used with Learning rate 1e-5, 𝛽1 = 0.9, 𝛽2 =
+MACD-Hindi, MACD-Tamil and MACD-Telugu data-                        0.999 and momentum = 0.9. In the learning rate sched-
+sets (Gupta et al. 2024) are released by ShareChat in collab-       uler, the warm-up step is 0, the number of training steps
+oration with CNERG Lab, IIT Kharagpur. All these datasets           = epoch * length (training data), and the loss function is
+
+
+Table 5  Precision, Recall, and   Dataset         Model                      Accuracy       Precision      Recall          Macro F1
+F1 scores for MHSC on all six
+datasets                          HASOC-Hindi    google/muril-base-cased     𝟎.𝟖𝟒 ± 𝟎.𝟎𝟏𝟎   𝟎.𝟖𝟒 ± 𝟎.𝟎𝟏𝟎   𝟎.𝟖𝟒 ± 𝟎.𝟎𝟏𝟎   𝟎.𝟖𝟒 ± 𝟎.𝟎𝟏𝟎
+                                                 l3cube-pune/hindi-bert-v2   0.84 ± 0.001   0.84 ± 0.001   0.84 ± 0.001   0.84 ± 0.001
+                                  HASOC-Marathi google/muril-base-cased      0.88 ± 0.012   0.87 ± 0.012   0.87 ± 0.010   0.87 ± 0.012
+                                                 l3cube-pune/marathi-bert    𝟎.𝟗𝟏 ± 𝟎.𝟎𝟏𝟏   𝟎.𝟗𝟎 ± 𝟎.𝟎𝟏𝟏   𝟎.𝟖𝟗 ± 𝟎.𝟎𝟏𝟏   𝟎.𝟗𝟎 ± 𝟎.𝟎𝟏𝟏
+                                  MACD-Hindi     google/muril-base-cased     𝟎.𝟖𝟔 ± 𝟎.𝟎𝟎𝟐   𝟎.𝟖𝟔 ± 𝟎.𝟎𝟎𝟑   𝟎.𝟖𝟔 ± 𝟎.𝟎𝟎𝟑   𝟎.𝟖𝟔 ± 𝟎.𝟎𝟎𝟑
+                                                 l3cube-pune/hindi-bert-v2   0.86 ± 0.002   0.86 ± 0.003   0.86 ± 0.003   0.86 ± 0.003
+                                  MACD-Tamil     google/muril-base-cased     0.88 ± 0.004   0.88 ± 0.005   0.88 ± 0.005   0.88 ± 0.005
+                                                 l3cube-pune/tamil-bert      𝟎.𝟖𝟖 ± 𝟎.𝟎𝟎𝟏   𝟎.𝟖𝟖 ± 𝟎.𝟎𝟎𝟏   𝟎.𝟖𝟖 ± 𝟎.𝟎𝟎𝟏   𝟎.𝟖𝟖 ± 𝟎.𝟎𝟎𝟏
+                                  MACD-Telugu    google/muril-base-cased     0.89 ± 0.003   0.89 ± 0.005   0.89 ± 0.005   0.89 ± 0.005
+                                                 l3cube-pune/telugu-bert     𝟎.𝟗𝟎 ± 𝟎.𝟎𝟎𝟏   𝟎.𝟖𝟗 ± 𝟎.𝟎𝟎𝟏   𝟎.𝟗𝟎 ± 𝟎.𝟎𝟎𝟏   𝟎.𝟗𝟎 ± 𝟎.𝟎𝟎𝟏
+                                  BD-SHS-Bengali google/muril-base-cased     0.92 ± 0.001   0.92 ± 0.001   0.92 ± 0.001   0.92 ± 0.001
+                                                 l3cube-pune/bengali-bert    𝟎.𝟗𝟐 ± 𝟎.𝟎𝟎𝟏   𝟎.𝟗𝟐 ± 𝟎.𝟎𝟎𝟏   𝟎.𝟗𝟐 ± 𝟎.𝟎𝟎𝟏   𝟎.𝟗𝟐 ± 𝟎.𝟎𝟎𝟏
+Social Network Analysis and Mining (2024) 14:245                                                                                                                  Page 15 of 25 245
+
+Fig. 5  Changes observed in                              0.525                                                                                                     HASOC-Hindi
+fine-tuning (Loss Vs Epoch)
+                                                                                                                                                                   HASOC-Marathi
+                                                         0.500                                                                                                     MACD-Hindi
+
+                                                                                                                                                                   MACD-Telugu
+                                                         0.475
+                                                                                                                                                                   MACD-Tamil
+                                                                                                                                                                   BD-SHS-Bengali
+                                                         0.450
+
+
+
+
+                                                loss
+                                                         0.425
+
+
+                                                         0.400
+
+
+                                                         0.375
+                                                                          2                    4                     6                 8                     10
+
+                                                                                                        epoch
+
+
+
+   Cross-Entropy. The model is trained for 10 epochs with                                         l3cube-Pune/Marathi-bert for the Marathi dataset. Like-
+   batch size 8 and the dropout rate = 0.2.                                                       wise, l3cube-pune/telugu-bert for Telugu, l3cube-pune/
+2. The MLM of MHIM, is trained for 10 epochs with batch                                           tamil-bert for Tamil, l3cube-pune/bengali-bert for Ben-
+   size 16. The AdamW optimizer with Learning rate 5e-5.                                          gali. The bold-marked models corresponding to the data-
+3. In HSC, we experiment with one multilingual and one                                            sets in Table 5 are used for both of the cases.
+   monolingual pre-trained BERT model for each language;                                       4. BERTScore metric is used that evaluates text quality
+   whichever model gives the best result, we take that                                            using contextual embeddings from BERT.
+   model and use that particular model in HIM for MASK                                         5. The selected hyperparameters were chosen based on a
+   and REPLACE too. We choose the same best-performed                                             combination of empirical testing and prior knowledge
+   pre-trained models for classification and MLM training                                         from similar studies. For instance, the learning rate was
+   per dataset. Such as Google/mural-base-cased for both                                          set to optimize convergence speed without risking insta-
+   the modules HSC and HIM on Hindi datasets, whereas                                             bility, while batch size was chosen to balance memory
+
+
+Table 6  Jaccard index on model-predicted words and human-detected words
+Dataset                    Sample text                                                             Model-predicted words Human-detected words                          Jaccard index
+
+HASOC (Hindi)       ﻿सब रंं * नााच देे खनेे मेे व्यस्त जैैसेे हीी कोोई शांं�तीीदूूत केे सााथ       ﻿रंं*, रंं *रोोनाा, शांं�तीीदूूत﻿   ﻿रंं*, रंं *रोोनाा﻿             0.67
+                          कुुछ होोगाा सब रंं *रोोनाा शुुरू कर देंं�गेे﻿
+English translation All are busy watching the wh***’s dance as soon as                             wh***’s, wh***’s cry- wh***’s, wh***’s crying
+                          something happens with the peacekeeper, all will                          ing, peacekeeper
+                          start the wh***’s crying
+HASOC (Marathi) ﻿दाादाा सााहेे ब फााळकेे नााव आहेे मंंद बुुद्धीी.                                  ﻿ ंद, बुुद्धीी, आहेे ﻿
+                                                                                                   मं                                  ﻿ ंद बुुद्धीी﻿
+                                                                                                                                       मं                              0.67
+English translation Dadasaheb Phalke is the name, you slow-witted                                  slow-witted, is                     slow-witted
+                          person.
+MACD (Hindi)         ﻿तेेरीी *ड मेंं� प्यााज कााट देे गाा गुुज्जर **ड़ीी केे﻿                      *ड, **ड़ीी, मेंं�﻿                  *ड, कााट, **ड़ीी﻿               0.50
+English translation Gujjar will chop onions in your ass, you fu****                                ass, fu****, in                     ass, chop, fu****
+MACD (Tamil)                                                                                                                                                           0.50
+
+
+English translation        Can you stay without fuc*** for a month?                                then, fuc***, can you               fuc***
+MACD (Telugu)                                                                                                                                                          0.50
+English translation        Hey, show your dic* in front of him in the morning                      dic*, Hey                           dic*
+BD-SHS (Bengali)           ﻿শাালাা ব�ংলাাদ�শ� মাাদাার**                                            ﻿মাাদাার**, শাালাা﻿                 মাদার**, শালা                   0.67
+English translation         Shala Bangladeshi mother******                                          mother******, Shala                mother******, Shala
+245    Page 16 of 25                                                                  Social Network Analysis and Mining (2024) 14:245
+
+      efficiency and model accuracy. Other parameters, such                      TP
+                                                                 Precision =                                                     (17)
+      as dropout rate and regularization strength, were tuned                  TP + FP
+      to prevent overfitting and ensure generalization across
+      diverse samples. Each hyperparameter was systemati-                     TP
+      cally adjusted to achieve optimal performance within the
+                                                                 Recall =                                                        (18)
+                                                                            TP + FN
+      constraints of our dataset and computational resources.
+                                                                        2 × Precision × Recall
+4.3 Results                                                     F1 =                                                            (19)
+                                                                          Precision + Recall
+
+In this section, we summarize all experiment results and         Table 5 shows the performance of two different transformer-
+analyses based on three tasks—(1) MHSC, (2) MHII, and (2)        based models: Google-MuRIL and l3cube-pune. For each
+MHIM . For the MHSC task, we compare two state-of-the-art        model’s output over every dataset, we compute all four
+transformer-based pre-trained models, i.e., multilingual and     metrics, along with dispersion (standard deviation) across
+monolingual, on classification tasks over automatic metric-      cross-validation folds. Table 5 suggests that, except for
+based evaluations. Regarding the MHII , we provide results       Hindi, the l3cube-pune model is the top-scoring model for
+generated by both IG and human evaluation. For the MHIM,         hate-detection tasks over all other datasets. This is possible
+we evaluate model performance solely based on human eval-        as l3cube-pune pre-trained models are trained on monolin-
+uation. Human annotations are often considered the standard      gual data, i.e., language-specific data collected from several
+for almost every NLP task. In numerous NLP applications,         sources. 5 shows
+from machine translation to fact-checking, several past stud-
+ies (Belz and Reiter 2006) have already depicted that auto-      4.3.2 SafeSpeech‑HII module
+matic metric-based evaluations are insufficient. Although
+human-based evaluation requires much effort and significant      For evaluating the MHII module, we pick words with
+evaluation time compared to automatic metric-based evalua-       positive hate intensity from a given text and match those
+tions, a well-designed human evaluation over a small sample      picked words based on the ground truth. The similarity
+of model outputs attests to model accuracy for real-world        between predicted hate words and ground truth hate words
+applications. Due to these facts, we incorporate a human-        is calculated through the Jaccard Index (Jaccard 1912).
+based evaluation in our experiments.                                Human-based evaluation. For the hate words identifi-
+                                                                 cation task of MHII through human evaluation, we selected
+                                                                 three graduate students from different departments (with
+4.3.1 SafeSpeech‑HSC module                                     dissimilar backgrounds) to ensure diversity among the
+                                                                 human annotator pool. All annotations from these anno-
+For the MHSC task evaluation, four automatic metrics are         tators are collected in a normal lab environment based on
+used in our experiments: Accuracy (16), Precision (17),          given instructions. Table 6 shows the top 3 words based on
+Recall (18), and F1 score (19). A macro-average version of       hate intensity and human evaluation for a single sample.
+these four metrics is considered as we observed class imbal-     We consider a sample of 40 texts from each dataset, from
+ance in our incorporated datasets.                               which we select the three top hate words per text identi-
+                                                                 fied by our proposed method. Each annotator is asked to
+Accuracy =
+                    TP + TN
+                                                          (16)   determine three topmost hate words from each sample text.
+               TP + TN + FP + FN                                 Finally, we obtain the Jaccard index similarity (Eq. 20)
+                                                                 between model-predicted and human-detected hate words
+                                                                 per dataset described in Table 6. The Jaccard index value
+                                                                 indicates that the proposed method performs similarly to
+Table 7  BERTScore as a text      Dataset          BERTScore
+                                                                 humans on the MHSC test.
+similarity metric between hate                     (avg.)
+text and mitigated text                                                            |A ∩ B|
+                                                                 Jaccard(A, B) =                                                 (20)
+                                  HASOC-Hindi      0.99                            |A ∪ B|
+                                  HASOC-Marathi    0.98
+                                  MACD-Hindi       0.98
+                                                                 w h e r e A = model-predicted words           and     B = human-
+                                  MACD-Tamil       0.96
+                                                                 detected words.
+                                  MACD-Telugu      0.96
+                                  BD-SHS-Bengali   0.99
+Social Network Analysis and Mining (2024) 14:245                                                                              Page 17 of 25 245
+
+Table 8  Input texts from different datasets, English translations for the input texts, the output of MHSC, MHII and the best non-hate output gen-
+eration through MHIM. The red colour indicates a high hate intensity
+
+
+
+
+4.3.3 SafeSpeech‑HIM module                                               different high-probability words based on contexts. To
+                                                                           select an optimal candidate for the candidate set, we use
+To mitigate hate, top 𝜅 words with positive hate inten-                    the BERTScore as a text similarity metric Table 7. Replac-
+sity are replaced with the special token ‘[MASK]’.                         ing hate words in a text with another highly probable
+Using the MLM concept, we generated a set of can-                          word (yielding a modified text) doesn’t always reduce the
+didates by replacing those masked hate words with                          degree of hate content. Incorporating a proper and faithful
+245   Page 18 of 25                                                                           Social Network Analysis and Mining (2024) 14:245
+
+Table 9  The original input text, top 𝜅 words (in red), and best candidate text iteration-wise. Examples are taken from BD-SHS (Bengali) and
+MACD (Telugu) datasets only
+
+
+
+
+assessment is crucial to our proposed method. We per-                   the absolute mitigation of hate content from hate texts.
+formed a human-based evaluation for this hate intensity                 We obtain average scores of 4.1 (out of 5), 4.2 (out of 5),
+mitigation task with the same setup that we use for the                 and 3.8 (out of 5) corresponding to the three annotators
+hate words identification task of MHII ; we gave a sample               w.r.t. the Likert scale. Statistically, all annotators have a
+of 40 modified texts to those human annotators and asked                r = 0.86 degree of agreement (Pearson correlation). High
+them to rate them on a 1-5 Likert scale, where 5 denotes                levels of annotator agreement and high average scores per
+Social Network Analysis and Mining (2024) 14:245                                                                     Page 19 of 25 245
+
+annotator indicate that our proposed model for mitigating        5.2 SafeSpeech‑HIM module
+hate speech performs well.
+                                                                 In the MHIM , we find that the proposed model poses two
+4.4 Case studies                                                types of errors.
+
+Apart from quantitative analysis, Table 8 shows hate             • Position of hate words in text: Our proposed method’s
+words identified by MHII over a hate input and the new             performance in mitigating hate intensity significantly
+text generation by MHIM . Some inputs take a single itera-         varies with hate word positions in a text. If a detected
+tion to be a non-hate text, and some input texts take two          hate word appears at the beginning of a text, our pro-
+or more iterations. Table 9 shows such two examples in             posed method often fails to mitigate hate intensity. For
+Telugu and Bengali, where the original text, top 𝜅 tokens          example, the text                                                (Eng-
+(marked in red) for each iteration, and non-hate generation        lish translation - Shali wh*** brings bad name to Gora-
+per iteration are given. We need to mention one exam-              khpur) is reduced to                                                  .
+ple from Table 9 in Telugu i.e., “                                 Red parts denote the hate content. So, we can observe
+", here, “       " in Telugu is an informal and colloquial         that even after mitigating hate intensity, the resultant
+expression used to call someone’s attention. The context           text still shows hate content.
+is disrespectful; in certain situations, especially when used    • Coagulation of multiple hate words in text: Coagula-
+with someone unfamiliar or in a tense conversation, it can         tion of multiple hate words in a text also deteriorates
+be perceived as disrespectful or dismissive.                       the proposed method’s credibility while reducing hate
+                                                                   intensity content. Several observations on our proposed
+                                                                   method outcomes show that if multiple hate words
+5 Error analysis                                                  appear together in texts, our proposed method fails to
+                                                                   mitigate hate intensity from those texts. For example,
+Although our proposed system performs superiorly in                the texts
+MHII and MHIM , it fails to produce legitimate outputs in          ( E n g l i s h t r a n s l a t i o n - We a r e r e a d y t o
+some instances. We perform error analyses for two sub-             apply oil to soothe your itch) is reduced to
+tasks—i. MHII . ii. MHIM.                                                                                                      . This
+                                                                   demonstrates that the proposed method is ineffective in
+                                                                   mitigating HS when multiple hate words appear together.
+5.1 SafeSpeech‑HII Module                                       • Substituting non-hate words with hate words in a texts:
+                                                                   In some examples the replacement of non-hate words (as
+Even though the proposed model shows promising results             mistakenly non-hate words are identified as hate) is by one
+in MHII , we discover a limitation. The proposed model             hate word. So, here is an example wherein the first iteration
+often fails to identify all hate words in a given text con-        system replaced the correct hate word. The example is
+taining many hate words. In the following case, we have            ﻿                                                   (English transla-
+shown that several hate words remain even after we detect
+                                                                   tion - Gujjar will chop onions in your ass, you fu****)
+the text as hate in the given text.
+                                                                   becomes “तेेरीी ब�ल मेंं� प्यााज कााट देे गाा गुुज्जर भोोस* केे" but in
+• Given input: “बस एक हीी शब्द हैै क*लाा *ड कीी पैैदााइश हैै       the next iteration ﻿
+  माा***द इसकीी मााँ� कोो मौौलाानाा नेे *क *क केे इतनाा गन्दीी       becomes
+  औलााद पैैदाा क�याा हैै माा***द" (English translation - There
+  is only one word, mother******, the birth of a cut
+  cock, mother****** fu**** his mother, such a dirty             6 Conclusion and future work
+  child of cock has been born, mother******)
+• Hate words (red colored):
+                                                                 In this paper, we introduce SafeSpeech, a novel three-
+                                                                 module deep learning-based system designed to detect and
+                                                                 mitigate the intensity of hate content in Indic languages.
+• Detected hate words (green colored):
+                                                                 Both stages leverage state-of-the-art pre-trained language
+                                                                 models, achieving competitive results against existing sys-
+                                                                 tems. To our knowledge, SafeSpeech is the first system spe-
+                                                                 cifically tailored for hate content mitigation in Indic lan-
+                                                                 guages. A notable feature of SafeSpeech is its integration of
+245   Page 20 of 25                                                                      Social Network Analysis and Mining (2024) 14:245
+
+Table 10  Combination of          Model name          Parameter name                  Parameter value
+parameters for LSTM, BiLSTM,
+CNN models                        LSTM                Epochs                          10
+                                                      Batch size                      32
+                                                      Embedding dimension             200, 300
+                                                      LSTM layer 1                    128, ReLU activation
+                                                      LSTM layer 2                    128, ReLU activation
+                                                      Dropout                         0.1
+                                                      Dense layer 1                   32, ReLU activation
+                                                      Dropout                         0.1
+                                                      Dense layer 2                   1, sigmoid activation
+                                                      Learning-rate                   0.001
+                                  BiLSTM              Epochs                          10
+                                                      Batch size                      32
+                                                      Embedding dimension             200, 300
+                                                      BiLSTM layer 1                  64
+                                                      BiLSTM layer 1                  64
+                                                      Dense layer 1                   256, ReLU activation
+                                                      Dense layer 2                   1, sigmoid activation
+                                                      Learning-rate                   0.001
+                                  CNN                 Epochs                          10
+                                                      Batch size                      32
+                                                      Embedding dimension             200, 300
+                                                      Conv1D layer 1                  128 filters, 3 kernel_size, ReLU activation, 1 stride
+                                                      Global MaxPooling1D 1           –
+                                                      Conv1D layer 2                  256 filters, 4 kernel_size, ReLU activation, 1 stride
+                                                      Global MaxPooling1D 2           –
+                                                      Conv1D layer 3                  512 filters, 5 kernel_size, ReLU activation, 1 stride
+                                                      Global MaxPooling1D 3           –
+                                                      Concatenate                     Global MaxPooling1D 1, Global MaxPooling1D
+                                                                                        2, Global MaxPooling1D 3
+                                                      Dense layer 1                   256, ReLU activation
+                                                      Dense layer 2                   1, sigmoid activation
+                                                      Learning-rate                   0.001
+
+
+
+
+self-explainable techniques and minimal reliance on labelled          Comparisons with state‑of‑the‑art baselines
+data, which significantly reduces the need for human annota-
+tions in hate speech detection compared to current models.            We used three modules: Hate Speech Classification, Hate
+Furthermore, the system operates without requiring domain             Intensity Identification, and Hate Intensity Mitigation. For
+expert involvement for the mitigation of hate content. Our            Hate Speech Classification, we compared the transformer-
+extensive results section, which includes evaluations based           based BERT model with three non-transformer-based
+on automatic metrics, underscores the strong performance of           models: Long-Short-Term Memory (LSTM) (Hochreiter
+SafeSpeech. Additionally, comprehensive human evaluations             and Schmidhuber 1997), Bidirectional Long Short-Term
+affirm its reliability. To further demonstrate the effectiveness      Memory (BiLSTM) (Graves and Schmidhuber 2005), and
+of our model, we present essential case studies with detailed         Convolutional Neural Networks (CNNs) (Lecun et al. 1998).
+steps for hate speech mitigation. In the error analysis section,      We found that the BERT model gives the most promising
+we explore the limitations and boundaries of our system.              results compared to others. Table 10 shows a combination of
+Future work will focus on enhancing the proposed system’s             parameters for LSTM, BiLSTM, CNN models.
+ability to process long-form texts and addressing the errors
+identified in this study.
+Social Network Analysis and Mining (2024) 14:245                                                                Page 21 of 25 245
+
+Table 11  Precision, Recall, F1      Dataset          Model                        Accuracy      Precision    Recall     Macro F1
+score, and Accuracy of all the
+models (best model Table 5,          HASOC-Hindi      google/muril-base-cased      𝟎.𝟖𝟒          𝟎.𝟖𝟒         𝟎.𝟖𝟒       𝟎.𝟖𝟒
+LSTM, BiLSTM and CNN)
+                                                      LSTM                         0.81          0.81         0.81       0.81
+applied on HASOC-Hindi,
+HASOC-Marathi, MACD-                                  BiLSTM                       0.82          0.81         0.82       0.82
+Hindi, MACD-Tamil, MACD-                              CNN                          0.82          0.82         0.82       0.82
+Telugu and BD-SHS-Bengali            HASOC-Marathi    l3cube-pune/marathi-bert     𝟎.𝟗𝟏          𝟎.𝟗𝟎         𝟎.𝟖𝟗       𝟎.𝟗𝟎
+datasets
+                                                      LSTM                         0.86          0.86         0.86       0.86
+                                                      BiLSTM                       0.86          0.86         0.86       0.86
+                                                      CNN                          0.87          0.86         0.87       0.87
+                                     MACD-Hindi       google/muril-base-cased      𝟎.𝟖𝟔          𝟎.𝟖𝟔         𝟎.𝟖𝟔       𝟎.𝟖𝟔
+                                                      LSTM                         0.81          0.81         0.81       0.81
+                                                      BiLSTM                       0.83          0.81         0.82       0.82
+                                                      CNN                          0.82          0.82         0.82       0.82
+                                     MACD-Tamil       l3cube-pune/tamil-bert       𝟎.𝟖𝟖          𝟎.𝟖𝟖         𝟎.𝟖𝟖       𝟎.𝟖𝟖
+                                                      LSTM                         0.78          0.78         0.78       0.78
+                                                      BiLSTM                       0.79          0.78         0.79       0.78
+                                                      CNN                          0.80          0.80         0.80       0.80
+                                     MACD-Telugu      l3cube-pune/telugu-bert      𝟎.𝟗𝟎          𝟎.𝟖𝟗         𝟎.𝟗𝟎       𝟎.𝟗𝟎
+                                                      LSTM                         0.81          0.81         0.81       0.81
+                                                      BiLSTM                       0.82          0.82         0.81       0.81
+                                                      CNN                          0.83          0.82         0.83       0.83
+                                     BD-SHS-Bengali   l3cube-pune/bengali-bert     𝟎.𝟗𝟐          𝟎.𝟗𝟐         𝟎.𝟗𝟐       𝟎.𝟗𝟐
+                                                      LSTM                         0.89          0.89         0.89       0.89
+                                                      BiLSTM                       0.88          0.87         0.88       0.87
+                                                      CNN                          0.88          0.88         0.88       0.88
+
+
+
+• LSTM: This network is a recurrent neural network                    Existing methods for Hate Intensity Identification
+  (RNN) architecture designed to model sequential data            rely on annotated data, such as manual annotation of hate
+  by effectively capturing long-term dependencies.                intensity for specific words, whereas our approach does
+• BiLSTM: This network is an extension of LSTM net-               not require such annotation. Since we don’t have any direct
+  works, where data is processed in both forward and back-        work, we compare our approach to two popular explainable
+  ward directions to capture patterns from past and future        approaches: LIME (Local Interpretable Model-Agnostic
+  contexts.                                                       Explanations) and IG (Integrated Gradient). We found that
+• CNN: This is a type of deep learning model especially           IG gives the better result. Table 12 shows the comparisons
+  well-suited for processing data that has a grid-like topol-     between LIME and IG.
+  ogy, such as images, by leveraging spatial hierarchies in           Previous works on Hate Intensity Mitigation require super-
+  the data.                                                       vised training on annotated datasets to identify hate spans and
+                                                                  mitigate hate intensity. This framework’s limitation is that it
+The architectural parameters used to train CNN, LSTM,             requires a hate-tagged corpus, which is expensive and complex
+and BiLSTM models are listed in Table 10, respectively.           to obtain. To bridge this gap, we leverage mask language model-
+Table 11 shows the results in precision, Recall, F1 score, and    ling (MLM), which makes the system automatic, eliminating the
+Accuracy of all the models (best model Table (5), LSTM,           need for annotated datasets. As our intensity mitigation approach
+BiLSTM and CNN) applied on HASOC-Hindi, HASOC-                    is one of the first to incorporate automatic techniques through
+Marathi, MACD-Hindi, MACD-Tamil, MACD-Telugu and                  MLM, there are no directly comparable hate intensity mitigation
+BD-SHS-Bengali datasets.                                          models available.
+245      Page 22 of 25                                                                                                              Social Network Analysis and Mining (2024) 14:245
+
+Table 12  Comparisons of IG and LIME
+
+Dataset                     Sample text                                                                                                IG                           LIME
+
+HASOC (Hindi)       ﻿सब रंं * नााच देे खनेे मेे व्यस्त जैैसेे हीी कोोई शांं�तीीदूूत केे सााथ कुुछ होोगाा सब रंं *रोोनाा शुुरू रं﻿ ं *, रंं *रोोनाा, शांं�तीीदूूत﻿   ﻿रंं*, शांं�तीीदूूत﻿
+                          कर देंं�गेे﻿
+English translation All are busy watching the wh***’s dance as soon as something happens with wh***’s, wh***’s                                                      wh***’s, peacekeeper
+                          the peacekeeper, all will start the wh***’s crying                                                         crying, peace-
+                                                                                                                                     keeper
+HASOC (Marathi) ﻿दाादाा सााहेे ब फााळकेे नााव आहेे मंंद बुुद्धीी.                                                             ﻿मंंद, बुुद्धीी, आहेे ﻿               ﻿ हेे , मंंद﻿
+                                                                                                                                                                    आ
+English translation Dadasaheb Phalke is the name, you slow-witted person.                                                      slow-witted, is                      you, slow
+MACD (Hindi)         ﻿तेेरीी *ड मेंं� प्यााज कााट देे गाा गुुज्जर **ड़ीी केे﻿                                                  *ड, **ड़ीी, मेंं�﻿                   *ड, कााट, देे गाा﻿
+English translation Gujjar will chop onions in your ass, you fu****                                                            ass, fu****, in                      ass, chop, will
+MACD (Tamil)
+
+
+English translation Then, can you stay without fuc*** for a month?                                                                     then, fuc***, can you fuc***
+MACD (Telugu)
+English translation Hey, show your dic* in front of him in the morning                                                                 dic*, Hey           dic*, in front
+BD-SHS (Bengali) ﻿শাালাা ব�ংলাাদ�শ� মাাদাার**                                                                                          মাদার**, শালা       ﻿শাালাা, ব�ংলাাদ�শ�﻿
+English translation Shala Bangladeshi mother******                                                                                     mother******, Shala Shala, Bangladeshi
+
+
+
+Acknowledgements This research is partially supported by the Indo-                                    your intended use is not permitted by statutory regulation or exceeds
+French Centre for the Promotion of Advanced Research (IFCPAR/                                         the permitted use, you will need to obtain permission directly from
+CEFIPRA) through CSRP Project No. 6702-2.                                                             the copyright holder. To view a copy of this licence, visit http://crea-
+                                                                                                      tivecommons.org/licenses/by-nc-nd/4.0/.
+Author contributions Ms. Ghosh: Literature review, conceptualiza-
+tion of the three-module model that detects hate text and hate words
+and mitigates them, coding the model, experimentation, manuscript
+preparation; Mr. Singh: Literature review, the addition of extra anno-                                References
+tation, coding the system, experimentation, manuscript preparation;
+Mr. Mahapatra: Conceptualized the hate mitigation method, numerous                                    Agarap AF (2018) Deep learning using rectified linear units (relu).
+technical help for implementing deep models, help in preparing the                                         CoRR arXiv:​1803.​08375
+manuscript; Mr. Saha: Normalization and interpretation of attribution                                 Albadi N, Kurdi M, Mishra S (2019) Investigating the effect of
+scores; Dr. Senapati: enriching the research ideas and manuscript revi-                                    combining gru neural networks with handcrafted features for
+sion; Prof. Garain: Problem formulation, supervision of entire research,                                   religious hatred detection on arabic twitter space. Soc Netw
+validating experimental results, manuscript checking.                                                      Anal Min 9(1):41. https://​doi.​org/​10.​1007/​s13278-​019-​0587-5
+                                                                                                      Anand M, Eswari R (2019) Classification of abusive comments in social
+Data availability The data used in this research is public-domain data-                                    media using deep learning. In: 2019 3rd international conference on
+set. The additional annotation added by us for human evaluation and                                        computing methodologies and communication (ICCMC), pp 974–
+the entire codebase will be made available under a GitHub link after                                       977. https://​doi.​org/​10.​1109/​ICCMC.​2019.​88197​34
+the paper is accepted.                                                                                Badjatiya P, Gupta S, Gupta M, Varma V (2017) Deep learning for
+                                                                                                           hate speech detection in tweets. In: Proceedings of the 26th
+Declarations                                                                                               international conference on world wide web companion. WWW
+                                                                                                           ’17 Companion, pp. 759–760. International World Wide Web
+Conflict of interest No conflict of interest.                                                              Conferences Steering Committee, Republic and Canton of
+                                                                                                           Geneva, CHE . https://​doi.​org/​10.​1145/​30410​21.​30542​23
+Ethical and informed consent Not applicable for the dataset used,                                     Bahdanau D, Cho K, Bengio Y (2014) Neural machine translation by
+which is available in open domain.                                                                         jointly learning to align and translate. https://​doi.​org/​10.​48550/​
+                                                                                                           arXiv.​1409.​0473
+                                                                                                      Bashar MA, Nayak R (2020) Qutnocturnal@hasoc’19: CNN for hate
+Open Access This article is licensed under a Creative Commons                                              speech and offensive content identification in hindi language.
+Attribution-NonCommercial-NoDerivatives 4.0 International License,                                         CoRR arXiv:​2008.​12448
+which permits any non-commercial use, sharing, distribution and repro-                                Belz A, Reiter E (2006) Comparing automatic and human evaluation of
+duction in any medium or format, as long as you give appropriate credit                                    NLG systems. In: 11th Conference of the European chapter of the
+to the original author(s) and the source, provide a link to the Creative                                   association for computational linguistics, pp. 313–320
+Commons licence, and indicate if you modified the licensed material.                                  Bhardwaj M, Akhtar M.S, Ekbal A, Das A, Chakraborty T (2020)
+You do not have permission under this licence to share adapted material                                    Hostility detection dataset in hindi. CoRR arXiv:​2011.​03588
+derived from this article or parts of it. The images or other third party
+material in this article are included in the article’s Creative Commons
+licence, unless indicated otherwise in a credit line to the material. If
+material is not included in the article’s Creative Commons licence and
+Social Network Analysis and Mining (2024) 14:245                                                                                             Page 23 of 25 245
+
+Binder A, Montavon G, Bach S, Müller K, Samek W (2016) Layer-wise                     Ghosh K, Senapati DA (2022) Hate speech detection: a comparison of
+     relevance propagation for neural networks with local renormaliza-                     mono and multilingual transformer model with cross-language evalu-
+     tion layers. CoRR arXiv:​1604.​00825                                                  ation. In: Dita S, Trillanes A, Lucas RI (eds) Proceedings of the 36th
+Bloomberg (2019) Twitter, Facebook join global pledge to fight hate                        Pacific Asia conference on language, information and computation.
+     speech online. Accessed 13 Aug 2024                                                   Association for Computational Linguistics, Manila, Philippines, pp
+Burnap P, Williams ML (2014) Hate speech, machine classification and                       853–865. https://​aclan​tholo​gy.​org/​2022.​paclic-​1.​94
+     statistical modelling of information flows on twitter: Interpretation            Ghosh K, Senapati A (2024) Hate speech detection in low-resourced
+     and communication for policy decision making                                          indian languages: an analysis of transformer-based monolingual
+Burnap P, Williams ML (2016) Us and them: identifying cyber hate on                        and multilingual models with cross-lingual experiments. Natural
+     twitter across multiple protected characteristics. EPJ Data Sci 5:1–15                Language Processing
+Cercas Curry A, Abercrombie G, Rieser V (2021) ConvAbuse: data,                       Ghosh K, Sonowal D, Basumatary A, Gogoi B, Senapati A (2023)
+     analysis, and benchmarks for nuanced abuse detection in conver-                       Transformer-based hate speech detection in assamese. In: 2023
+     sational AI. In: Proceedings of the 2021 conference on empirical                      IEEE Guwahati Subsection Conference (GCON), pp 1–5. https://​
+     methods in natural language processing. Association for Compu-                        doi.​org/​10.​1109/​GCON5​8516.​2023.​10183​497
+     tational Linguistics, Online and Punta Cana, Dominican Republic,                 Graves A, Schmidhuber J (2005) Framewise phoneme classification
+     pp 7388–7403. https://d​ oi.o​ rg/1​ 0.1​ 8653/v​ 1/2​ 021.e​ mnlp-m
+                                                                        ​ ain.5​ 87        with bidirectional LSTM and other neural network architectures.
+Chen Y (2011) Detecting offensive language in social medias for pro-                       Neural Netw 18(5):602–610. https://​doi.​org/​10.​1016/j.​neunet.​
+     tection of adolescent online safety                                                   2005.​06.​042. (IJCNN 2005)
+Clarke C, Hall M, Mittal G, Yu Y, Sajeev S, Mars J, Chen M (2023)                     Greevy E, Smeaton AF (2004) Classifying racist texts using a support
+     Rule by example: Harnessing logical rules for explainable hate                        vector machine. In: Proceedings of the 27th annual international
+     speech detection. In: Proceedings of the 61st annual meeting of                       ACM SIGIR conference on research and development in informa-
+     the association for computational linguistics (volume 1: long                         tion retrieval. SIGIR ’04. Association for Computing Machinery,
+     papers). Association for Computational Linguistics, Toronto, Can-                     New York, NY, USA, pp 468–469. https://​doi.​org/​10.​1145/​10089​
+     ada, pp 364–376. https://​doi.​org/​10.​18653/​v1/​2023.​acl-​long.​22                92.​10090​74
+Cortes C, Vapnik V (1995) Support-vector networks. Mach Learn                         Greevy E, Smeaton AF (2004) Classifying racist texts using a support
+     20:273–297                                                                            vector machine. In: Proceedings of the 27th annual international
+Dahiya S, Sharma S, Sahnan D, Goel V, Chouzenoux E, Elvira V,                              ACM SIGIR conference on research and development in informa-
+     Majumdar A, Bandhakavi A, Chakraborty T (2021) Would your                             tion retrieval. SIGIR ’04. Association for Computing Machinery,
+     tweet invoke hate on the fly? forecasting hate intensity of reply                     New York, NY, USA, pp 468–469. https://​doi.​org/​10.​1145/​10089​
+     threads on twitter. In: Proceedings of the 27th ACM SIGKDD                            92.​10090​74
+     conference on knowledge discovery & data mining. KDD ’21.                        Gupta V, Roychowdhury S, Das M, Banerjee S, Saha P, Mathew B,
+     Association for Computing Machinery, New York, NY, USA, pp                            Vanchinathan H, Mukherjee A (2024) Macd: multilingual abusive
+     2732–2742. https://​doi.​org/​10.​1145/​34475​48.​34671​50                            comment detection at scale for indic languages. In: Proceedings
+Das AK, Asif AA, Paul A, Hossain MN (2021) Bangla hate speech                              of the 36th international conference on neural information pro-
+     detection on social media using attention-based recurrent neu-                        cessing systems. NIPS ’22. Curran Associates Inc., Red Hook,
+     ral network. J Intell Syst 30(1):578–591. https://​doi.​org/​10.​1515/​               NY, USA
+     jisys-​2020-​0060                                                                Guterres A et al (2019) United nations strategy and plan of action on
+Davidson T, Warmsley D, Macy M (2017) Weber I Automated hate speech                        hate speech. Taken from: https://​www.​un.​org/​en/​genoc​idepr​event​
+     detection and the problem of offensive language. In: Proceedings                      ion/​docum​ents/U (20Strategy)
+     of the International AAAI Conference on Web and Social Media                     Hallinan S, Liu A, Choi Y, Sap M (2023) Detoxifying text with
+     11(1):512–515. https://​doi.​org/​10.​1609/​icwsm.​v11i1.​14955                       MaRCo: Controllable revision with experts and anti-experts. In:
+Davidson T, Warmsley D, Macy MW, Weber I (2017) Automated hate                             Rogers A, Boyd-Graber J, Okazaki N (eds) Proceedings of the
+     speech detection and the problem of offensive language. CoRR                          61st annual meeting of the association for computational linguis-
+     arXiv:​1703.​04009                                                                    tics (volume 2: short papers). Association for Computational Lin-
+Devlin J, Chang M, Lee K, Toutanova K (2018) BERT: pre-training                            guistics, Toronto, Canada, pp 228–242. https://​doi.​org/​10.​18653/​
+     of deep bidirectional transformers for language understanding.                        v1/​2023.​acl-​short.​21
+     CoRR arXiv:​1810.​04805                                                          Hase P, Chen C, Li O, Rudin C (2019) Interpretable image recognition
+Dinakar K, Reichart R (2021) Lieberman H Modeling the detection of                         with hierarchical prototypes. In: Proceedings of the AAAI confer-
+     textual cyberbullying. In: Proceedings of the International AAAI                      ence on human computation and crowdsourcing, vol 7, pp 32–40
+     Conference on Web and Social Media 5(3):11–17. https://d​ oi.o​ rg/​             Hemphill L Hate speech in social media: How platforms can do better.
+     10.​1609/​icwsm.​v5i3.​14209                                                          https://​news.​umich.​edu/​hate-​speech-​in-​social-​media-​how-​platf​
+Djuric N, Zhou J, Morris R, Grbovic M, Radosavljevic V, Bhamidipati N                      orms-​can-​do-​better/ Accessed 30 Dec 2023
+     (2015) Hate speech detection with comment embeddings. In: Proceed-               Hochreiter S, Schmidhuber J (1997) Long short-term memory. Neural
+     ings of the 24th international conference on world wide web. WWW                      Comput 9(8):1735–1780. https://​doi.​org/​10.​1162/​neco.​1997.9.​8.​
+     ’15 Companion. Association for Computing Machinery, New York,                         1735 (https://​direct.​mit.​edu/​neco/​artic​le-​pdf/9/​8/​1735/​813796/​
+     NY, USA, pp 29–30. https://​doi.​org/​10.​1145/​27409​08.​27427​60                    neco.​1997.9.​8.​1735.​pdf)
+Djuric N, Zhou J, Morris R, Grbovic M, Radosavljevic V, Bhamidipati N                 Hutchinson A (2019) Instagram adds new anti-bullying measures, includ-
+     (2015) Hate speech detection with comment embeddings. In: Proceed-                    ing comment warnings and user restrictions. Accessed 30 Aug 2024
+     ings of the 24th international conference on world wide web. WWW                 Hutchinson A (2020) Twitter is testing prompts which would recom-
+     ’15 Companion. Association for Computing Machinery, New York,                         mend users hide potentially offensive replies. Accessed 30 Aug
+     NY, USA, pp 29–30. https://​doi.​org/​10.​1145/​27409​08.​27427​60                    2024
+Fischer A, Halperin E, Canetti D, Jasini A (2018) Why we hate. Emot                   Jaccard P (1912) The distribution of the flora in the alpine zone. 1.
+     Rev 10(4):309–320. https://​doi.​org/​10.​1177/​17540​73917​751229                    New phytol 11(2):37–50
+Ghosh K, Senapati A, Narzary M, Brahma M (2023) Hate speech                           Joshi R (2022) L3cube-hindbert and devbert: Pre-trained bert trans-
+     detection in low-resource bodo and assamese texts with ml-dl and                      former models for devanagari based hindi and marathi languages.
+     bert models. Scalable Comput Pract Exp 24(4):941–955                                  arXiv preprint arXiv:​2211.​11418
+245    Page 24 of 25                                                                                          Social Network Analysis and Mining (2024) 14:245
+
+Joshi R (2022) L3cube-mahacorpus and mahabert: Marathi monolin-                       Mehdad Y, Tetreault J (2016) Do characters abuse more than words?
+     gual corpus, marathi bert language models, and resources. In:                         In: Proceedings of the 17th annual meeting of the special interest
+     Proceedings of the WILDRE-6 workshop within the 13th lan-                             group on discourse and dialogue, pp 299–303
+     guage resources and evaluation conference, pp. 97–101. European                  Meng Q, Suresh T, Lee RK-W, Chakraborty T (2023) Predicting hate
+     Language Resources Association, Marseille, France                                     intensity of twitter conversation threads. Knowledge-Based Syst
+Kemp S (2022) Digital 2022: Global overview report. https://d​ atare​ port​                275:110644 https://​doi.​org/​10.​1016/j.​knosys.​2023.​110644
+     al.​com/​repor​ts/​digit​al-​2022-​global-​overv​iew-​report. Accessed on        Modha S, Mandl T, Shahi GK, Madhu H, Satapara S, Ranasinghe T,
+     14 June 2024                                                                          Zampieri M (2021) Overview of the hasoc subtrack at fire 2021:
+Kemp S (2024) Digital 2024: Global overview report. https://d​ atare​ port​                Hate speech and offensive content identification in english and
+     al.​com/​repor​ts/​digit​al-​2024-​global-​overv​iew-​report. Accessed 14             indo-aryan languages and conversational hate speech. In: Forum
+     June 2024                                                                             for information retrieval evaluation. FIRE 2021. Association for
+Kennedy CJ, Bacon G, Sahn A, Vacano C (2020) Constructing interval                         Computing Machinery, New York, NY, USA, pp 1–3. https://​doi.​
+     variables via faceted rasch measurement and multitask deep learn-                     org/​10.​1145/​35031​62.​35031​76
+     ing: a hate speech application. CoRR arXiv:​2009.​10277                          Nagar S, Barbhuiya FA (2023) Dey K Towards more robust hate speech
+Khanuja S, Bansal D, Mehtani S, Khosla S, Dey A, Gopalan B, Mar-                           detection: using social context and user data. Soc Netw Anal Min
+     gam DK, Aggarwal P, Nagipogu RT, Dave S, Gupta S, Gali SCB,                           13(1):47. https://​doi.​org/​10.​1007/​s13278-​023-​01051-6
+     Subramanian V, Talukdar PP (2021) Muril: Multilingual represen-                  Nations U (2023) Understanding hate speech. United Nations
+     tations for indian languages. CoRR arXiv:​2103.​10730                            Nguyen A, Martínez MR (2019) Mononet: Towards interpretable mod-
+Kwok I (2013) Wang Y Locate the hate: Detecting tweets against                             els by learning monotonic features. CoRR arXiv:​1909.​13611
+     blacks. In: Proceedings of the AAAI Conference on Artificial                     Nobata C, Tetreault J, Thomas A, Mehdad Y, Chang Y (2016) Abusive
+     Intelligence 27(1):1621–1622. https://d​ oi.o​ rg/1​ 0.1​ 609/a​ aai.v​ 27i1.​        language detection in online user content. In: Proceedings of the
+     8539                                                                                  25th international conference on world wide web. WWW ’16.
+Laub Z (2019) Hate speech on social media: Global comparisons.                             International World Wide Web Conferences Steering Committee,
+     Council on foreign relations 7                                                        Republic and Canton of Geneva, CHE, pp 145–153. https://​doi.​
+Lecun Y, Bottou L, Bengio Y, Haffner P (1998) Gradient-based                               org/​10.​1145/​28724​27.​28830​62
+     learning applied to document recognition. Proceeding IEEE                        Noh H, Hong S, Han B (2015) Learning deconvolution network for
+     86(11):2278–2324. https://​doi.​org/​10.​1109/5.​726791                               semantic segmentation. CoRR arXiv:​1505.​04366
+Li O, Liu H, Chen C, Rudin C (2018) Deep learning for case-based                      ohchr: Moderating online content: fighting harm or silencing dissent?
+     reasoning through prototypes: A neural network that explains its                      https://​www.​ohchr.​org/​en/​stori​es/​2021/​07/​moder​ating-​online-​
+     predictions. In: Proceedings of the AAAI conference on artificial                     conte​nt-​fight​ing-​harm-​or-​silen​cing-​disse​nt. Accessed 30 Dec
+     intelligence, vol 32                                                                  2023
+Liu S, Forss T (2014) Combining n-gram based similarity analysis                      O’Regan C Hate speech regulation on social media: An intractable
+     with sentiment analysis in web content classification. In: Proceed-                   contemporary challenge. https://​resea​rchou​treach.​org/​artic​les/​
+     ings of the international joint conference on knowledge discovery,                    hate-​speech-​regul​ation-​social-​media-​intra​ctable-​conte​mpora​r y-​
+     knowledge engineering and knowledge management—volume 1.                              chall​enge/ Accessed 30 Dec 2023
+     IC3K 2014. SCITEPRESS—Science and Technology Publica-                            Paul S, Saha S, Singh JP (2023) Covid-19 and cyberbullying: deep
+     tions, Lda, Setubal, PRT, pp 530–537. https://​doi.​org/​10.​5220/​                   ensemble model to identify cyberbullying from code-switched
+     00051​70305​300537                                                                    languages during the pandemic. Multimed Tools Appl 82:8773–
+Lundberg S.M, Lee S (2017) A unified approach to interpreting model                        8789. https://​doi.​org/​10.​1007/​s11042-​021-​11601-9
+     predictions. CoRR arXiv:​1705.​07874                                             Raj R, Srivastava S, Saumya S (2020) Nsit & iiitdwd @ hasoc 2020:
+Madsen A, Reddy S, Chandar S (2022) Post-hoc interpretability for                          Deep learning model for hate-speech identification in indo-euro-
+     neural NLP: a survey. ACM Comput Surv https://d​ oi.o​ rg/1​ 0.1​ 145/​               pean languages. In: FIRE
+     35465​77                                                                         Reportal D (2021) Digital 2021: Global overview report. Tomado de:
+Maity K, Poornash AS, Bhattacharya S, Phosit S, Kongsamlit S, Saha                         https://datareportal.com/reports/digital-2021-global-overview-
+     S, Pasupa K (2024) Hatethaisent: sentiment-aided hate speech                          report. Accessed on 14 June 2024
+     detection in thai language. IEEE Trans Comput Soc Syst. https://​                Ribeiro MT, Singh S, Guestrin C (2016) “why should I trust you?”:
+     doi.​org/​10.​1109/​TCSS.​2024.​33769​58                                              explaining the predictions of any classifier. CoRR arXiv:​1602.​
+Mandl T, Modha S, Majumder P, Patel D, Dave M, Mandlia C, Patel                            04938
+     A (2019) Overview of the hasoc track at fire 2019: Hate speech                   Romim N, Ahmed M, Talukder H, Islam MS (2020) Hate speech detec-
+     and offensive content identification in indo-european languages.                      tion in the bengali language: a dataset and its baseline evaluation.
+     In: Proceedings of the 11th forum for information retrieval evalua-                   CoRR arXiv:​2012.​09686
+     tion. FIRE ’19. Association for Computing Machinery, New York,                   Romim N, Ahmed M, Islam M.S, Sen Sharma A, Talukder H, Amin
+     NY, USA, pp 14–17. https://​doi.​org/​10.​1145/​33685​67.​33685​84                    MR (2022) BD-SHS: A benchmark dataset for learning to detect
+Mandl T, Modha S, Kumar MA, Chakravarthi BR (2020) Overview                                online bangla hate speech in different social contexts. In: Pro-
+     of the hasoc track at fire 2020: Hate speech and offensive lan-                       ceedings of the thirteenth language resources and evaluation con-
+     guage identification in tamil, malayalam, hindi, english and ger-                     ference. European Language Resources Association, Marseille,
+     man. In: Forum for information retrieval evaluation. FIRE 2020.                       France, pp 5153–5162. https://​aclan​tholo​gy.​org/​2022.​lrec-1.​552
+     Association for Computing Machinery, New York, NY, USA, pp                       Saksesi AS, Nasrun M, Setianingsih C (2018) Analysis text of hate
+     29–32. https://​doi.​org/​10.​1145/​34415​01.​34415​17                                speech detection using recurrent neural network. In: 2018 inter-
+Masud S, Bedi M, Khan MA, Akhtar MS, Chakraborty T (2022)                                  national conference on control, electronics, renewable energy
+     Proactively reducing the hate intensity of online posts via hate                      and communications (ICCEREC), pp 242–248 . https://​doi.​org/​
+     speech normalization. https://​doi.​org/​10.​48550/​ARXIV.​2206.​                     10.​1109/​ICCER​EC.​2018.​87121​04
+     04007                                                                            Schmidt A, Wiegand M (2017) A survey on hate speech detection using
+Mathew B, Saha P, Yimam SM, Biemann C, Goyal P, Mukherjee                                  natural language processing. In: Proceedings of the Fifth Inter-
+     A (2020) Hatexplain: a benchmark dataset for explainable hate                         national Workshop on Natural Language Processing for Social
+     speech detection. CoRR arXiv:​2012.​10289
+Social Network Analysis and Mining (2024) 14:245                                                                                       Page 25 of 25 245
+
+     Media. Association for Computational Linguistics, Valencia,                        In: Proceedings of the web conference 2020. WWW ’20, pp.
+     Spain, pp 1–10. https://​doi.​org/​10.​18653/​v1/​W17-​1101                        1839–1850. Association for Computing Machinery, New York,
+Sennrich R, Haddow B, Birch A (2015) Neural machine translation of                      NY, USA. https://​doi.​org/​10.​1145/​33664​23.​33802​53
+     rare words with subword units. CoRR arXiv:​1508.​07909                         Waseem Z, Hovy D (2016) Hateful symbols or hateful people? predic-
+Sharma A, Kabra A, Jain M (2022) Ceasing hate with moh: Hate                            tive features for hate speech detection on twitter. In: Proceedings
+     speech detection in hindi-english code-switched language. Inf                      of the NAACL student research workshop, pp 88–93
+     Process Manag 59(1):102760. https://d​ oi.o​ rg/1​ 0.1​ 016/j.i​ pm.2​ 021.​   Waseem Z, Hovy D (2016) Hateful symbols or hateful people? Predic-
+     102760                                                                             tive features for hate speech detection on Twitter. In: Andreas J,
+Shrikumar A, Greenside P, Kundaje A (2017) Learning important fea-                      Choi E, Lazaridou A (eds) Proceedings of the NAACL Student
+     tures through propagating activation differences. CoRR arXiv:​                     Research Workshop. Association for Computational Linguistics,
+     1704.​02685                                                                        San Diego, California, pp 88–93. https://​doi.​org/​10.​18653/​v1/​
+Singh A, Sharma D, Singh VK (2025) Misogynistic attitude detec-                         N16-​2013
+     tion in youtube comments and replies: a high-quality dataset and               Wiegand M, Ruppenhofer J, Schmidt A, Greenberg C (2018) Inducing
+     algorithmic models. Comput Speech Lang 89:101682. https://d​ oi.​                  a lexicon of abusive words—a feature-based approach. In: Walker
+     org/​10.​1016/j.​csl.​2024.​101682                                                 M, Ji H, Stent A (eds) Proceedings of the 2018 Conference of the
+Springenberg JT, Dosovitskiy A, Brox T, Riedmiller M (2014) Striv-                      North American Chapter of the Association for Computational
+     ing for simplicity: the all convolutional net. arXiv preprint arXiv:​              Linguistics: Human Language Technologies, Volume 1 (Long
+     1412.​6806                                                                         Papers). Association for Computational Linguistics, New Orleans,
+Sundararajan M, Taly A, Yan Q (2017) Axiomatic attribution for deep                     Louisiana, pp 1046–1056. https://​doi.​org/​10.​18653/​v1/​N18-​1095
+     networks. CoRR arXiv:​1703.​01365                                              Wolf T, Debut L, Sanh V, Chaumond J, Delangue C, Moi A, Cistac P,
+Times (2019) Facebook says it’s removing more hate speech than ever                     Rault T, Louf R, Funtowicz M, et al (2020) Transformers: State-
+     before. But there’s a catch. Accessed 13 Aug 2024                                  of-the-art natural language processing. In: EMNLP (system Demo
+Vaswani A, Shazeer N, Parmar N, Uszkoreit J, Jones L, Gomez AN,                         Track)
+     Kaiser L, Polosukhin I (2017) Attention is all you need. CoRR                  Yang H, Rudin C, Seltzer MI (2016) Scalable bayesian rule lists. CoRR
+     arXiv:​1706.​03762                                                                 arXiv:​1602.​08610
+Vidgen B, Thrush T, Waseem Z, Kiela D (2021) Learning from the                      Yaraghi N How should social media platforms combat misinformation
+     worst: dynamically generated datasets to improve online hate                       and hate speech? https://www.brookings.edu/articles/how-should-
+     detection. In: Proceedings of the 59th Annual Meeting of the                       social-media-platforms-combat-misinformation-and-hate-speech/
+     Association for Computational Linguistics and the 11th interna-                    Accessed 30 Dec 2023
+     tional joint conference on natural language processing (volume 1:              Zhang T, Kishore V, Wu F, Weinberger KQ, Artzi Y (2019) Bertscore:
+     long papers). Association for Computational Linguistics, Online,                   Evaluating text generation with BERT. CoRR arXiv:​1904.​09675
+     pp 1667–1682. https://​doi.​org/​10.​18653/​v1/​2021.​acl-​long.​132
+voxpol: Equality european union’s rights and citizenship programme.                 Publisher's Note Springer Nature remains neutral with regard to
+     2014. beyond the “big three”—alternative platforms for online                  jurisdictional claims in published maps and institutional affiliations.
+     hate speech. https://​www.​voxpol.​eu/​downl​oad/​report/​Beyond-​
+     the-​Big-​Three-​Alter​native-​platf​orms-​for-​online-​hate-​speech.​pdf.
+     Accessed 30 Dec 2023
+Wang W, Zhao H, Zhuang H, Shah N, Padman R (2020) Dycrs:
+     dynamic interpretable postoperative complication risk scoring.
+
