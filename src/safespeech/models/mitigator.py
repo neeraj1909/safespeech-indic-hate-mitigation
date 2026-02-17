@@ -1,6 +1,8 @@
 """MHIM: Hate Intensity Mitigation module using Masked Language Model."""
 
 from dataclasses import dataclass
+from pathlib import Path
+import unicodedata
 
 import torch
 from bert_score import score as bert_score
@@ -75,9 +77,25 @@ class HateIntensityMitigator:
             mlm_model_name_or_path = classifier.model_name
 
         logger.info(f"Loading MLM model from {mlm_model_name_or_path}")
-        self.mlm_tokenizer: PreTrainedTokenizer = AutoTokenizer.from_pretrained(
-            mlm_model_name_or_path
+        tokenizer_dir = Path(mlm_model_name_or_path)
+        tokenizer_files = (
+            "tokenizer.json",
+            "tokenizer_config.json",
+            "vocab.txt",
+            "spiece.model",
+            "sentencepiece.bpe.model",
         )
+        has_local_tokenizer_assets = tokenizer_dir.is_dir() and any(
+            (tokenizer_dir / fname).exists() for fname in tokenizer_files
+        )
+        if tokenizer_dir.is_dir() and not has_local_tokenizer_assets:
+            logger.warning(
+                "No tokenizer assets found under %s; using classifier tokenizer.",
+                mlm_model_name_or_path,
+            )
+            self.mlm_tokenizer = classifier.tokenizer
+        else:
+            self.mlm_tokenizer = AutoTokenizer.from_pretrained(mlm_model_name_or_path)
         self.mlm_model: PreTrainedModel = AutoModelForMaskedLM.from_pretrained(
             mlm_model_name_or_path
         )
@@ -110,11 +128,53 @@ class HateIntensityMitigator:
         Returns:
             Text with words replaced by mask token
         """
-        masked_text = text
-        for word in words_to_mask:
-            masked_text = masked_text.replace(word, self.mask_token, 1)
+        # Use whitespace tokenization and exact token matching to avoid
+        # accidental substring replacements (common for Indic scripts too).
+        tokens = text.split()
+        to_mask = list(words_to_mask)
+        for i, tok in enumerate(tokens):
+            if not to_mask:
+                break
+            for j, w in enumerate(to_mask):
+                if tok == w:
+                    tokens[i] = self.mask_token
+                    to_mask.pop(j)
+                    break
+        return " ".join(tokens)
 
-        return masked_text
+    def _normalize_word_for_match(self, word: str) -> str:
+        """
+        Normalize tokens for robust matching between attributions and surface words.
+        """
+        decomposed = unicodedata.normalize("NFKD", word)
+        return "".join(ch for ch in decomposed if not unicodedata.category(ch).startswith("M"))
+
+    def _select_words_to_mask_from_text(
+        self,
+        text: str,
+        target_words: list[str],
+    ) -> list[str]:
+        """
+        Resolve explainer words to exact surface tokens present in text.
+        """
+        if not target_words:
+            return []
+
+        remaining: dict[str, int] = {}
+        for w in target_words:
+            key = self._normalize_word_for_match(w)
+            if not key:
+                continue
+            remaining[key] = remaining.get(key, 0) + 1
+
+        selected: list[str] = []
+        for tok in text.split():
+            key = self._normalize_word_for_match(tok)
+            if remaining.get(key, 0) > 0:
+                selected.append(tok)
+                remaining[key] -= 1
+
+        return selected
 
     def _get_replacement_candidates(
         self,
@@ -158,49 +218,58 @@ class HateIntensityMitigator:
 
     def _generate_candidate_texts(
         self,
-        original_text: str,
+        text: str,
         words_to_replace: list[str],
     ) -> list[str]:
         """
         Generate candidate replacement texts.
 
-        For each word to replace, get top-k candidates and create
-        all possible combinations (limited for efficiency).
+        Paper-aligned generation:
+        1. Mask the top-k words simultaneously.
+        2. For each [MASK] position, take top-N candidates from the MLM.
+        3. Produce exactly N candidate texts by taking the k-th best token
+           for every mask position (k in [0..N-1]) and decoding the result.
         """
-        masked_inputs: list[str] = []
-        for word in words_to_replace:
-            if word in original_text:
-                masked_inputs.append(original_text.replace(word, self.mask_token, 1))
-
-        if not masked_inputs:
+        masked_text = self._create_masked_text(text, words_to_replace)
+        if masked_text.count(self.mask_token) == 0:
             return []
 
-        encoded = self.mlm_tokenizer(
-            masked_inputs,
-            return_tensors="pt",
-            padding=True,
-            truncation=True,
-        ).to(self.device)
+        # Get top-k token ids per mask position.
+        encoded = self.mlm_tokenizer(masked_text, return_tensors="pt").to(self.device)
         with torch.inference_mode():
-            logits = self.mlm_model(**encoded).logits
+            logits = self.mlm_model(**encoded).logits[0]
 
-        candidates: list[str] = []
+        mask_positions = torch.where(encoded["input_ids"][0] == self.mask_token_id)[0].tolist()
+        if not mask_positions:
+            return []
+
+        top_ids_per_mask: list[list[int]] = []
         k = min(self.top_k_replacements, logits.size(-1))
-        for idx, masked_text in enumerate(masked_inputs):
-            input_ids = encoded["input_ids"][idx]
-            mask_positions = torch.where(input_ids == self.mask_token_id)[0]
-            if len(mask_positions) == 0:
-                continue
-            mask_position = mask_positions[0].item()
-            token_scores = torch.softmax(logits[idx, mask_position], dim=-1)
+        for pos in mask_positions:
+            token_scores = torch.softmax(logits[pos], dim=-1)
             top_ids = torch.topk(token_scores, k=k).indices.tolist()
-            for pred_id in top_ids:
-                replacement = self.mlm_tokenizer.decode([pred_id], skip_special_tokens=True).strip()
-                if not replacement:
-                    continue
-                candidate_text = masked_text.replace(self.mask_token, replacement, 1)
-                candidates.append(candidate_text)
-        return candidates
+            top_ids_per_mask.append(top_ids)
+
+        # Build N joint candidates by taking the i-th token for every mask.
+        # This matches the notebook and a common reading of the paper's description.
+        candidates: list[str] = []
+        base_ids = encoded["input_ids"][0]
+        for i in range(k):
+            ids = base_ids.clone()
+            for mask_i, pos in enumerate(mask_positions):
+                ids[pos] = top_ids_per_mask[mask_i][i]
+            text_i = self.mlm_tokenizer.decode(ids, skip_special_tokens=True).strip()
+            if text_i:
+                candidates.append(text_i)
+
+        # Preserve order but drop duplicates to avoid wasting BERTScore work.
+        seen: set[str] = set()
+        uniq: list[str] = []
+        for c in candidates:
+            if c not in seen:
+                seen.add(c)
+                uniq.append(c)
+        return uniq
 
     def _select_best_candidate(
         self,
@@ -222,15 +291,6 @@ class HateIntensityMitigator:
         """
         if not candidates:
             return original_text
-
-        non_hate_candidates = []
-        for candidate in candidates:
-            prediction = self.classifier.predict(candidate)
-            if prediction["predictions"] == 0:
-                non_hate_candidates.append(candidate)
-
-        if non_hate_candidates:
-            candidates = non_hate_candidates
 
         try:
             _, _, f1_score = bert_score(
@@ -294,7 +354,12 @@ class HateIntensityMitigator:
                 logger.debug("No hate words found to replace")
                 break
 
-            candidates = self._generate_candidate_texts(current_text, hate_words)
+            words_to_mask = self._select_words_to_mask_from_text(current_text, hate_words)
+            if not words_to_mask:
+                logger.debug("No surface-form words resolved for masking")
+                break
+
+            candidates = self._generate_candidate_texts(current_text, words_to_mask)
 
             if not candidates:
                 logger.debug("No replacement candidates generated")
@@ -302,8 +367,9 @@ class HateIntensityMitigator:
 
             new_text = self._select_best_candidate(current_text, candidates)
 
-            for old_word in hate_words:
-                if old_word not in new_text:
+            # Best-effort replacement logging (paper doesn't require detailed provenance).
+            if new_text != current_text:
+                for old_word in words_to_mask:
                     all_replacements.append((old_word, "[replaced]"))
 
             current_text = new_text
