@@ -4,7 +4,7 @@ import math
 from dataclasses import dataclass
 
 import torch
-from captum.attr import LayerIntegratedGradients
+from captum.attr import IntegratedGradients
 
 from safespeech.models.classifier import HateSpeechClassifier
 from safespeech.utils import get_logger
@@ -54,9 +54,8 @@ class HateIntensityIdentifier:
         self.n_steps = n_steps
         self.token_aggregation_mode = token_aggregation_mode
 
-        self.lig = LayerIntegratedGradients(
+        self.ig = IntegratedGradients(
             self._forward_func,
-            self.classifier.get_embedding_layer(),
         )
 
         logger.info(
@@ -282,7 +281,7 @@ class HateIntensityIdentifier:
         input_embeds = embeddings(input_ids)
         baseline_embeds = embeddings(baseline_ids)
 
-        attributions = self.lig.attribute(
+        attributions = self.ig.attribute(
             input_embeds,
             baselines=baseline_embeds,
             target=predicted_label,
