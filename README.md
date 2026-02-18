@@ -36,7 +36,7 @@ cd safespeech-indic-hate-mitigation
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
+python3 -m pip install --upgrade pip
 ```
 
 ### 4. Install dependencies
@@ -64,7 +64,7 @@ If either path is missing, server startup fails fast with a clear error.
 ## Start the Hindi Live Server
 
 ```bash
-python scripts/run_api.py \
+python3 scripts/run_api.py \
   --classifier-path ./muril_supervised_hasoc2019_macd_hindi/final \
   --mlm-path ./mlm_muril/finetuned_google_muril_mlm \
   --device cpu \
@@ -117,13 +117,13 @@ Metrics include:
 ### Option A: test already running server
 
 ```bash
-python scripts/test_full_flow.py --base-url http://localhost:8000
+python3 scripts/test_full_flow.py --base-url http://localhost:8000
 ```
 
 ### Option B: let script start server and test flow
 
 ```bash
-python scripts/test_full_flow.py \
+python3 scripts/test_full_flow.py \
   --start-server \
   --classifier-path ./muril_supervised_hasoc2019_macd_hindi/final \
   --mlm-path ./mlm_muril/finetuned_google_muril_mlm \

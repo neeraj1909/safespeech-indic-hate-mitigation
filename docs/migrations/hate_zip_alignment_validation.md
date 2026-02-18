@@ -6,8 +6,8 @@
 - `python3 -m compileall src scripts`
 - `timeout 60 uv run pytest -m unit --no-cov`
 - `timeout 120 uv run pytest -m integration --no-cov`
-- `uv run python scripts/run_pipeline.py --help`
-- `uv run python scripts/evaluate.py --help`
+- `uv run python3 scripts/run_pipeline.py --help`
+- `uv run python3 scripts/evaluate.py --help`
 
 ## Results
 - `ruff format`: passed (`1 file reformatted, 27 files left unchanged`).
