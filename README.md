@@ -1,264 +1,219 @@
 # SafeSpeech
 
-A three-module pipeline for hate intensity mitigation of social media texts in Indic languages.
+SafeSpeech is a pipeline for hate/offensive text moderation and mitigation in Indic languages.
 
-## Overview
+For the live Hindi flow, the system does this:
+1. Classify input text as `hate` or `non-hate`
+2. If `non-hate`: return original text unchanged
+3. If `hate`: return influential words and a mitigation attempt
 
-SafeSpeech is an implementation of the research paper:
+## What You Get
 
-> **SafeSpeech: a three-module pipeline for hate intensity mitigation of social media texts in Indic languages**
-> 
-> Ghosh, K., Singh, N.K., et al. (2024). Social Network Analysis and Mining, 14:245.
+- Live API (`FastAPI`) for Hindi moderation
+- Simple web UI at `/`
+- Runtime metrics endpoint at `/metrics`
+- End-to-end smoke script: `scripts/test_full_flow.py`
 
-The system consists of three modules:
+---
 
-1. **MHSC (Hate Speech Classification)**: Classifies text as hate or non-hate using fine-tuned BERT models
-2. **MHII (Hate Intensity Identification)**: Computes word-level hate intensity using Integrated Gradients
-3. **MHIM (Hate Intensity Mitigation)**: Replaces high-intensity hate words using Masked Language Models
+## Local Setup (Step-by-Step)
 
-## Supported Languages
+### 1. Prerequisites
 
-- Hindi
-- Marathi
-- Tamil
-- Telugu
-- Bengali
+- Python `3.11+` (3.12 also works)
+- `git`
+- Optional: `docker` (for container run)
 
-## Installation
+### 2. Clone and enter project
 
 ```bash
-# Clone the repository
-git clone https://github.com/your-repo/safespeech.git
-cd safespeech
+git clone https://github.com/neeraj1909/safespeech-indic-hate-mitigation.git
+cd safespeech-indic-hate-mitigation
+```
 
-# Install with pip
+### 3. Create virtual environment
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+```
+
+### 4. Install dependencies
+
+```bash
 pip install -e .
-
-# Or install with development dependencies
-pip install -e ".[dev]"
 ```
 
-## Quick Start
+### 5. Ensure checkpoints are available
 
-### Using the Pipeline
+The live API requires both paths:
 
-```python
-from safespeech import SafeSpeechPipeline
+- Classifier checkpoint directory
+- MLM checkpoint directory
 
-# Load from pretrained models
-pipeline = SafeSpeechPipeline.from_pretrained(
-    classifier_path="outputs/classifier/hasoc-hindi/multilingual/final/best_model",
-    mlm_path="outputs/mlm/hasoc-hindi/multilingual/best_model",
-)
+Example paths used in this repo:
 
-# Process a text
-result = pipeline("Some potentially hateful text here")
+- `./muril_supervised_hasoc2019_macd_hindi/final`
+- `./mlm_muril/finetuned_google_muril_mlm`
 
-print(f"Input: {result.input_text}")
-print(f"Is Hate: {result.is_hate}")
-print(f"Output: {result.output_text}")
+If either path is missing, server startup fails fast with a clear error.
 
-if result.attribution:
-    print(f"Hate Words: {result.attribution.positive_words}")
-```
+---
 
-### Training the Classifier
-
-```bash
-# Train on HASOC Hindi dataset
-python scripts/train_classifier.py \
-    --dataset hasoc-hindi \
-    --data-dir data \
-    --model multilingual \
-    --epochs 10 \
-    --cv-folds 5
-
-# Train on MACD Tamil dataset with monolingual model
-python scripts/train_classifier.py \
-    --dataset macd-tamil \
-    --model monolingual \
-    --epochs 10
-```
-
-### Training the MLM
-
-```bash
-python scripts/train_mlm.py \
-    --dataset hasoc-hindi \
-    --model multilingual \
-    --epochs 5
-```
-
-### Running the Pipeline
-
-```bash
-python scripts/run_pipeline.py \
-    --input "Your text here" \
-    --classifier-path outputs/classifier/hasoc-hindi/multilingual/final/best_model \
-    --explain \
-    --json
-```
-
-### Running Live Hindi Moderation API
+## Start the Hindi Live Server
 
 ```bash
 python scripts/run_api.py \
-    --classifier-path ./muril_supervised_hasoc2019_macd_hindi/final \
-    --mlm-path ./mlm_muril/finetuned_google_muril_mlm \
-    --device cpu \
-    --port 8000
+  --classifier-path ./muril_supervised_hasoc2019_macd_hindi/final \
+  --mlm-path ./mlm_muril/finetuned_google_muril_mlm \
+  --device cpu \
+  --port 8000
 ```
 
-Then call:
+After startup:
+- Web UI: `http://localhost:8000/`
+- Health: `http://localhost:8000/health`
+- Metrics: `http://localhost:8000/metrics`
+
+---
+
+## API Usage
+
+### Health
+
+```bash
+curl http://localhost:8000/health
+```
+
+### Moderation endpoint
 
 ```bash
 curl -X POST http://localhost:8000/v1/moderate-hindi \
   -H "Content-Type: application/json" \
-  -d '{"text":"यहां हिंदी वाक्य डालें"}'
+  -d '{"text":"यह पाठ घृणित नहीं है"}'
 ```
 
-### Checkpoint Storage
+Expected behavior:
+- Non-hate input: unchanged `output_text`, `mitigation=null`
+- Hate input: `influential_words` populated and mitigation attempted
 
-- Store large model checkpoints under `model_checkpoints/` (local-only, gitignored).
-- Example:
-  - `model_checkpoints/classifier/hasoc-hindi/best_model/`
-  - `model_checkpoints/mlm/finetuned_google_muril_mlm/`
-
-### Evaluation
+### Metrics
 
 ```bash
-python scripts/evaluate.py \
-    --dataset hasoc-hindi \
-    --classifier-path outputs/classifier/hasoc-hindi/multilingual/final/best_model
+curl http://localhost:8000/metrics
 ```
 
-## Project Structure
+Metrics include:
+- `request_count`
+- `hate_rate`
+- `mitigation_success_rate`
+- latency (`latency_p50_ms`, `latency_p95_ms`, `latency_max_ms`)
 
-```
-safespeech/
-├── configs/
-│   └── config.yaml           # Configuration file
-├── src/safespeech/
-│   ├── config.py             # Configuration dataclasses
-│   ├── data/
-│   │   ├── datasets.py       # Dataset loading
-│   │   └── preprocessing.py  # Text preprocessing
-│   ├── models/
-│   │   ├── classifier.py     # MHSC module
-│   │   ├── explainer.py      # MHII module
-│   │   └── mitigator.py      # MHIM module
-│   ├── training/
-│   │   ├── trainer.py        # Training utilities
-│   │   └── metrics.py        # Evaluation metrics
-│   ├── pipeline/
-│   │   └── safespeech.py     # End-to-end pipeline
-│   └── utils/
-│       └── logging.py        # Logging utilities
-├── scripts/
-│   ├── train_classifier.py   # Train MHSC
-│   ├── train_mlm.py          # Train MLM for MHIM
-│   ├── run_pipeline.py       # Run pipeline
-│   └── evaluate.py           # Evaluate pipeline
-└── tests/                    # Unit tests
+---
+
+## Run Full End-to-End Smoke Test
+
+### Option A: test already running server
+
+```bash
+python scripts/test_full_flow.py --base-url http://localhost:8000
 ```
 
-## Datasets
+### Option B: let script start server and test flow
 
-The system supports these datasets:
-
-| Dataset | Language | Source |
-|---------|----------|--------|
-| HASOC-Hindi | Hindi | HASOC 2019 |
-| HASOC-Marathi | Marathi | HASOC 2021 |
-| MACD-Hindi | Hindi | ShareChat |
-| MACD-Tamil | Tamil | ShareChat |
-| MACD-Telugu | Telugu | ShareChat |
-| BD-SHS-Bengali | Bengali | BD-SHS |
-
-Place datasets in the `data/` directory following this structure:
-
+```bash
+python scripts/test_full_flow.py \
+  --start-server \
+  --classifier-path ./muril_supervised_hasoc2019_macd_hindi/final \
+  --mlm-path ./mlm_muril/finetuned_google_muril_mlm \
+  --device cpu \
+  --base-url http://localhost:8000
 ```
 
-SafeSpeech also supports legacy HASOC contributor files (TSV/XLSX) through the existing loader:
-- `english_dataset.tsv` + `hasoc2019_en_test-2919.tsv`
-- `hasoc_2019.xlsx` + `hasoc2019_hi_test.tsv`
-data/
-├── hasoc/
-│   ├── hindi/
-│   │   ├── train.csv
-│   │   └── test.csv
-│   └── marathi/
-├── macd/
-│   ├── hindi/
-│   ├── tamil/
-│   └── telugu/
-└── bd_shs/
-    └── bengali/
+If server is not running for Option A, script exits cleanly with:
+- `API is not reachable ... Start the server first, or rerun with --start-server.`
+
+---
+
+## Docker Run
+
+### Build image
+
+```bash
+docker build -t safespeech-live .
 ```
 
-## Models
+### Run container (mount local checkpoints)
 
-### Multilingual Model
-- **google/muril-base-cased**: Pre-trained on 17 Indian languages
-
-### Monolingual Models
-- **l3cube-pune/hindi-bert-v2**: Hindi
-- **l3cube-pune/marathi-roberta**: Marathi
-- **l3cube-pune/tamil-bert**: Tamil
-- **l3cube-pune/telugu-bert**: Telugu
-- **l3cube-pune/bengali-bert**: Bengali
-
-## Hyperparameters
-
-### Classification Training
-- Learning rate: 1e-5
-- Batch size: 16
-- Epochs: 10
-- Early stopping patience: 10
-- Optimizer: AdamW (beta1=0.9, beta2=0.999)
-
-### MLM Training
-- Learning rate: 1e-5
-- Batch size: 8
-- Epochs: 5
-- Mask probability: 15%
-
-### Mitigation
-- Top-k ratio: 0.30 (30% of positive-attributed words)
-- Max iterations: 5
-- IG steps: 50
-- IG token aggregation mode: `native` (default) or `legacy_hdir` for zip-compatible behavior
-
-## Evaluation Metrics
-
-- **Classification**: Precision, Recall, Macro-F1
-- **Mitigation**: Success Rate, BERTScore
-
-## Citation
-
-```bibtex
-@article{ghosh2024safespeech,
-  title={SafeSpeech: a three-module pipeline for hate intensity mitigation of social media texts in Indic languages},
-  author={Ghosh, Koyel and Singh, Neeraj Kumar and Mahapatra, Joy and Saha, Saptarshi and Senapati, Apurbalal and Garain, Utpal},
-  journal={Social Network Analysis and Mining},
-  volume={14},
-  pages={245},
-  year={2024},
-  publisher={Springer}
-}
+```bash
+docker run --rm -p 8000:8000 \
+  -v /absolute/path/to/classifier:/models/classifier:ro \
+  -v /absolute/path/to/mlm:/models/mlm:ro \
+  safespeech-live
 ```
+
+Then test:
+
+```bash
+curl http://localhost:8000/health
+curl -X POST http://localhost:8000/v1/moderate-hindi \
+  -H "Content-Type: application/json" \
+  -d '{"text":"यह पाठ घृणित नहीं है"}'
+```
+
+---
+
+## Useful Commands
+
+### Unit tests
+
+```bash
+timeout 60 uv run pytest -m unit --no-cov
+```
+
+### Integration tests
+
+```bash
+timeout 60 uv run pytest -m integration --no-cov
+```
+
+### Lint
+
+```bash
+uv run ruff check --fix .
+```
+
+---
+
+## Troubleshooting
+
+### `Connection refused` on `localhost:8000`
+- Server is not running.
+- Start with `scripts/run_api.py`, or use `scripts/test_full_flow.py --start-server`.
+
+### Startup error: missing checkpoint path
+- Verify both `--classifier-path` and `--mlm-path` exist and point to directories.
+
+### Docker build/export slow or stuck
+- Free disk/cache:
+```bash
+docker system prune -af
+```
+
+### High latency for hate samples
+- Hate flow runs explainability + mitigation and is heavier than non-hate flow.
+- CPU inference is slower than GPU.
+
+---
+
+## Notes
+
+- Runtime fine-tuning is out of scope for live serving.
+- Existing trained checkpoints are expected to be reused.
+- For research details, see the paper:
+  - Ghosh et al., *SafeSpeech: a three-module pipeline for hate intensity mitigation of social media texts in Indic languages* (Social Network Analysis and Mining, 2024).
 
 ## License
 
-MIT License
-
-## Authors
-
-- Koyel Ghosh
-- Neeraj Kumar Singh
-- Joy Mahapatra
-- Saptarshi Saha
-- Apurbalal Senapati
-- Utpal Garain
-
-Indian Statistical Institute, Kolkata
+MIT
