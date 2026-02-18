@@ -351,18 +351,53 @@ class HateSpeechDataset:
             )
             return self._raw_dataset
 
+        # Fallback adapter for legacy MACD repository layouts.
+        if source == "macd":
+            legacy_macd_roots = [
+                self.data_dir / "MACD" / "dataset",
+                self.data_dir / "MACD" / "dataset_80_10_10",
+            ]
+            for root in legacy_macd_roots:
+                train_legacy = root / f"{lang}_train.csv"
+                test_legacy = root / f"{lang}_test.csv"
+                val_legacy = root / f"{lang}_val.csv"
+                if train_legacy.exists() and test_legacy.exists():
+                    logger.info(
+                        "Using MACD legacy adapter with train=%s test=%s",
+                        train_legacy,
+                        test_legacy,
+                    )
+                    self._raw_dataset = load_csv_dataset(
+                        train_path=train_legacy,
+                        test_path=test_legacy,
+                        validation_path=val_legacy if val_legacy.exists() else None,
+                    )
+                    return self._raw_dataset
+
         # Fallback adapter for contributor zip-style HASOC files.
         hasoc_train_candidates = [
             self.data_dir / "hasoc_2019.xlsx",
             self.data_dir / "english_dataset.tsv",
             self.data_dir / "hasoc" / "hasoc_2019.xlsx",
             self.data_dir / "Hate" / "english_dataset.tsv",
+            self.data_dir / "HASOC2019" / "hindi" / "hindi_dataset" / "hindi_dataset.tsv",
+            self.data_dir / "HASOC2019" / "english" / "english_dataset" / "english_dataset.tsv",
         ]
         hasoc_test_candidates = [
             self.data_dir / "hasoc2019_hi_test.tsv",
             self.data_dir / "hasoc2019_en_test-2919.tsv",
             self.data_dir / "hasoc" / "hasoc2019_hi_test.tsv",
             self.data_dir / "Hate" / "hasoc2019_en_test-2919.tsv",
+            self.data_dir
+            / "HASOC2019"
+            / "hindi"
+            / "hindi_dataset"
+            / "hasoc2019_hi_test_gold_2919.tsv",
+            self.data_dir
+            / "HASOC2019"
+            / "english"
+            / "english_dataset"
+            / "hasoc2019_en_test-2919.tsv",
         ]
 
         train_legacy = next((p for p in hasoc_train_candidates if p.exists()), None)

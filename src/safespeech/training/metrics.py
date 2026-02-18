@@ -1,5 +1,7 @@
 """Evaluation metrics for SafeSpeech."""
 
+import os
+
 import numpy as np
 from bert_score import score as bert_score_func
 from sklearn.metrics import (
@@ -64,6 +66,13 @@ def compute_bertscore(
     Returns:
         Dictionary with precision, recall, f1 (averaged)
     """
+    if os.getenv("SAFESPEECH_SKIP_BERTSCORE", "").strip() in {"1", "true", "TRUE"}:
+        return {
+            "bertscore_precision": 0.0,
+            "bertscore_recall": 0.0,
+            "bertscore_f1": 0.0,
+        }
+
     precision_scores, recall_scores, f1_scores = bert_score_func(
         candidates,
         references,
@@ -84,6 +93,7 @@ def compute_mitigation_metrics(
     mitigated_labels: list[int],
     original_texts: list[str],
     mitigated_texts: list[str],
+    include_bertscore: bool = True,
 ) -> dict[str, float]:
     """
     Compute metrics for hate mitigation evaluation.
@@ -104,7 +114,15 @@ def compute_mitigation_metrics(
 
     mitigation_success_rate = successfully_mitigated / total_hate if total_hate > 0 else 0.0
 
-    bert_scores = compute_bertscore(mitigated_texts, original_texts)
+    bert_scores = (
+        compute_bertscore(mitigated_texts, original_texts)
+        if include_bertscore
+        else {
+            "bertscore_precision": 0.0,
+            "bertscore_recall": 0.0,
+            "bertscore_f1": 0.0,
+        }
+    )
 
     return {
         "mitigation_success_rate": mitigation_success_rate,

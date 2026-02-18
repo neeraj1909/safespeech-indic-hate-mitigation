@@ -99,6 +99,24 @@ python scripts/run_pipeline.py \
     --json
 ```
 
+### Running Live Hindi Moderation API
+
+```bash
+python scripts/run_api.py \
+    --classifier-path ./muril_supervised_hasoc2019_macd_hindi/final \
+    --mlm-path ./mlm_muril/finetuned_google_muril_mlm \
+    --device cpu \
+    --port 8000
+```
+
+Then call:
+
+```bash
+curl -X POST http://localhost:8000/v1/moderate-hindi \
+  -H "Content-Type: application/json" \
+  -d '{"text":"यहां हिंदी वाक्य डालें"}'
+```
+
 ### Checkpoint Storage
 
 - Store large model checkpoints under `model_checkpoints/` (local-only, gitignored).

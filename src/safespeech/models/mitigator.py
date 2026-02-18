@@ -1,8 +1,9 @@
 """MHIM: Hate Intensity Mitigation module using Masked Language Model."""
 
+import os
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
-import unicodedata
 
 import torch
 from bert_score import score as bert_score
@@ -291,6 +292,8 @@ class HateIntensityMitigator:
         """
         if not candidates:
             return original_text
+        if os.getenv("SAFESPEECH_SKIP_BERTSCORE", "").strip() in {"1", "true", "TRUE"}:
+            return candidates[0]
 
         try:
             _, _, f1_score = bert_score(

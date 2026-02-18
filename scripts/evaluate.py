@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 from tqdm import tqdm
@@ -69,11 +70,19 @@ def main():
         default=None,
         help="Maximum samples to evaluate (for testing)",
     )
+    parser.add_argument(
+        "--skip-bertscore",
+        action="store_true",
+        help="Skip BERTScore calculations for faster benchmarking",
+    )
 
     args = parser.parse_args()
 
     logger = setup_logging()
     logger.info(f"Evaluating on {args.dataset}")
+    if args.skip_bertscore:
+        os.environ["SAFESPEECH_SKIP_BERTSCORE"] = "1"
+        logger.info("BERTScore disabled via --skip-bertscore")
 
     tokenizer = AutoTokenizer.from_pretrained(args.classifier_path)
     dataset_wrapper = HateSpeechDataset(
@@ -130,6 +139,7 @@ def main():
         mitigated_labels=mitigated_labels,
         original_texts=original_texts,
         mitigated_texts=mitigated_texts,
+        include_bertscore=not args.skip_bertscore,
     )
     logger.info(f"Mitigation metrics: {mit_metrics}")
 
