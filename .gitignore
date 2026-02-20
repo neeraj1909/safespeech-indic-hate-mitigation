@@ -43,6 +43,9 @@ htmlcov/
 # ML artifacts
 outputs/
 checkpoints/
+model_checkpoints/
+mlm_muril/
+muril_supervised_hasoc2019_macd_hindi/
 *.pt
 *.pth
 *.bin

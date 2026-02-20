@@ -6,9 +6,9 @@ This script helps push the codebase to GitHub in milestones,
 creating a meaningful commit history.
 
 Usage:
-    python scripts/staged_push.py --milestone 0  # Push Milestone 0
-    python scripts/staged_push.py --list         # List all milestones
-    python scripts/staged_push.py --status       # Check current status
+    python3 scripts/staged_push.py --milestone 0  # Push Milestone 0
+    python3 scripts/staged_push.py --list         # List all milestones
+    python3 scripts/staged_push.py --status       # Check current status
 """
 
 import argparse

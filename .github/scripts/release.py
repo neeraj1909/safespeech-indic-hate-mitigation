@@ -5,14 +5,13 @@ Tags follow semantic versioning without a leading "v" (e.g. 0.1.1). Dev
 pre-releases (".devN") are ignored when computing the next patch.
 """
 
-from subprocess import PIPE, CalledProcessError, run
-from typing import List
+from subprocess import CalledProcessError, run
 
 INITIAL_VERSION = "0.1.1"
 
 
-def _run(cmd: List[str]):
-    return run(cmd, check=False, stdout=PIPE, stderr=PIPE, text=True)
+def _run(cmd: list[str]):
+    return run(cmd, check=False, capture_output=True, text=True)
 
 
 def get_last_version() -> str:

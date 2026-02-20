@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 import torch
 
@@ -18,15 +17,15 @@ logger = get_logger("pipeline")
 @dataclass
 class SafeSpeechResult:
     """Complete result from SafeSpeech pipeline."""
-    
+
     input_text: str
     is_hate: bool
     classification_label: str
     classification_probability: float
-    attribution: Optional[AttributionResult]
-    mitigation: Optional[MitigationResult]
+    attribution: AttributionResult | None
+    mitigation: MitigationResult | None
     output_text: str
-    
+
     def to_dict(self) -> dict:
         """Convert to dictionary for serialization."""
         result = {
@@ -36,7 +35,7 @@ class SafeSpeechResult:
             "classification_probability": self.classification_probability,
             "output_text": self.output_text,
         }
-        
+
         if self.attribution:
             result["attribution"] = {
                 "words": self.attribution.words,
@@ -44,7 +43,7 @@ class SafeSpeechResult:
                 "hate_words": self.attribution.positive_words,
                 "hate_intensity": self.attribution.hate_intensity,
             }
-        
+
         if self.mitigation:
             result["mitigation"] = {
                 "mitigated_text": self.mitigation.mitigated_text,
@@ -52,19 +51,19 @@ class SafeSpeechResult:
                 "success": self.mitigation.success,
                 "replacements": self.mitigation.replacements,
             }
-        
+
         return result
 
 
 class SafeSpeechPipeline:
     """
     SafeSpeech: A three-module pipeline for hate intensity mitigation.
-    
+
     Modules:
         MHSC: Hate Speech Classification
         MHII: Hate Intensity Identification
         MHIM: Hate Intensity Mitigation
-    
+
     Usage:
         ```python
         pipeline = SafeSpeechPipeline.from_pretrained("path/to/models")
@@ -72,17 +71,17 @@ class SafeSpeechPipeline:
         print(result.output_text)
         ```
     """
-    
+
     def __init__(
         self,
         classifier: HateSpeechClassifier,
         explainer: HateIntensityIdentifier,
         mitigator: HateIntensityMitigator,
-        config: Optional[SafeSpeechConfig] = None,
+        config: SafeSpeechConfig | None = None,
     ):
         """
         Initialize SafeSpeech pipeline.
-        
+
         Args:
             classifier: MHSC module
             explainer: MHII module
@@ -93,50 +92,51 @@ class SafeSpeechPipeline:
         self.explainer = explainer
         self.mitigator = mitigator
         self.config = config or SafeSpeechConfig()
-        
+
         logger.info("SafeSpeech pipeline initialized")
-    
+
     @classmethod
     def from_pretrained(
         cls,
         classifier_path: str | Path,
-        mlm_path: Optional[str | Path] = None,
-        config: Optional[SafeSpeechConfig] = None,
-        device: Optional[str] = None,
+        mlm_path: str | Path | None = None,
+        config: SafeSpeechConfig | None = None,
+        device: str | None = None,
     ) -> "SafeSpeechPipeline":
         """
         Load pipeline from pretrained models.
-        
+
         Args:
             classifier_path: Path to trained classifier
             mlm_path: Path to trained MLM (uses classifier if None)
             config: Configuration
             device: Device to run on
-        
+
         Returns:
             Initialized SafeSpeechPipeline
         """
         if config is None:
             config = SafeSpeechConfig()
-        
+
         if device is None:
             device = "cuda" if torch.cuda.is_available() else "cpu"
-        
+
         logger.info(f"Loading classifier from {classifier_path}")
         classifier = HateSpeechClassifier(
             model_name_or_path=str(classifier_path),
             device=device,
         )
-        
+
         logger.info("Initializing explainer")
         explainer = HateIntensityIdentifier(
             classifier=classifier,
             n_steps=config.integrated_gradients.n_steps,
+            token_aggregation_mode=config.integrated_gradients.token_aggregation_mode,
         )
-        
+
         if mlm_path is None:
             mlm_path = classifier_path
-        
+
         logger.info(f"Loading mitigator from {mlm_path}")
         mitigator = HateIntensityMitigator(
             classifier=classifier,
@@ -147,50 +147,51 @@ class SafeSpeechPipeline:
             top_k_replacements=config.mitigation.top_k_replacements,
             device=device,
         )
-        
+
         return cls(
             classifier=classifier,
             explainer=explainer,
             mitigator=mitigator,
             config=config,
         )
-    
+
     @classmethod
     def from_huggingface(
         cls,
         model_name: str = "google/muril-base-cased",
-        config: Optional[SafeSpeechConfig] = None,
-        device: Optional[str] = None,
+        config: SafeSpeechConfig | None = None,
+        device: str | None = None,
     ) -> "SafeSpeechPipeline":
         """
         Initialize pipeline with HuggingFace pretrained model.
-        
+
         Note: The classifier needs to be fine-tuned before use.
-        
+
         Args:
             model_name: HuggingFace model name
             config: Configuration
             device: Device to run on
-        
+
         Returns:
             Initialized SafeSpeechPipeline
         """
         if config is None:
             config = SafeSpeechConfig()
-        
+
         if device is None:
             device = "cuda" if torch.cuda.is_available() else "cpu"
-        
+
         classifier = HateSpeechClassifier(
             model_name_or_path=model_name,
             device=device,
         )
-        
+
         explainer = HateIntensityIdentifier(
             classifier=classifier,
             n_steps=config.integrated_gradients.n_steps,
+            token_aggregation_mode=config.integrated_gradients.token_aggregation_mode,
         )
-        
+
         mitigator = HateIntensityMitigator(
             classifier=classifier,
             explainer=explainer,
@@ -200,14 +201,14 @@ class SafeSpeechPipeline:
             top_k_replacements=config.mitigation.top_k_replacements,
             device=device,
         )
-        
+
         return cls(
             classifier=classifier,
             explainer=explainer,
             mitigator=mitigator,
             config=config,
         )
-    
+
     def classify(
         self,
         text: str,
@@ -215,46 +216,46 @@ class SafeSpeechPipeline:
     ) -> dict:
         """
         Classify text as hate/non-hate.
-        
+
         Args:
             text: Input text
             return_probs: Include probability scores
-        
+
         Returns:
             Classification result
         """
         return self.classifier.predict(text, return_probs=return_probs)
-    
+
     def explain(
         self,
         text: str,
     ) -> AttributionResult:
         """
         Get word-level hate intensity attributions.
-        
+
         Args:
             text: Input text
-        
+
         Returns:
             Attribution result with word intensities
         """
         return self.explainer.compute_attributions(text)
-    
+
     def mitigate(
         self,
         text: str,
     ) -> MitigationResult:
         """
         Mitigate hate intensity in text.
-        
+
         Args:
             text: Input hate text
-        
+
         Returns:
             Mitigation result with transformed text
         """
         return self.mitigator.mitigate(text)
-    
+
     def __call__(
         self,
         text: str,
@@ -262,22 +263,22 @@ class SafeSpeechPipeline:
     ) -> SafeSpeechResult:
         """
         Run the full SafeSpeech pipeline.
-        
+
         Steps:
             1. Classify text as hate/non-hate (MHSC)
             2. If hate, compute word-level attributions (MHII)
             3. Mitigate hate intensity by replacing hate words (MHIM)
-        
+
         Args:
             text: Input text
             return_explanation: Include attribution details
-        
+
         Returns:
             SafeSpeechResult with complete pipeline output
         """
         classification = self.classifier.predict(text, return_probs=True)
         is_hate = classification["predictions"] == 1
-        
+
         if not is_hate:
             return SafeSpeechResult(
                 input_text=text,
@@ -288,13 +289,13 @@ class SafeSpeechPipeline:
                 mitigation=None,
                 output_text=text,
             )
-        
+
         attribution = None
         if return_explanation:
             attribution = self.explainer.compute_attributions(text)
-        
+
         mitigation = self.mitigator.mitigate(text)
-        
+
         return SafeSpeechResult(
             input_text=text,
             is_hate=True,
@@ -304,7 +305,7 @@ class SafeSpeechPipeline:
             mitigation=mitigation,
             output_text=mitigation.mitigated_text,
         )
-    
+
     def process_batch(
         self,
         texts: list[str],
@@ -312,11 +313,11 @@ class SafeSpeechPipeline:
     ) -> list[SafeSpeechResult]:
         """
         Process a batch of texts.
-        
+
         Args:
             texts: List of input texts
             return_explanation: Include attribution details
-        
+
         Returns:
             List of SafeSpeechResult for each text
         """
@@ -325,19 +326,19 @@ class SafeSpeechPipeline:
             result = self(text, return_explanation=return_explanation)
             results.append(result)
         return results
-    
+
     def save(self, save_dir: str | Path) -> None:
         """
         Save pipeline models.
-        
+
         Args:
             save_dir: Directory to save to
         """
         save_dir = Path(save_dir)
         save_dir.mkdir(parents=True, exist_ok=True)
-        
+
         self.classifier.save(save_dir / "classifier")
         self.mitigator.mlm_model.save_pretrained(save_dir / "mlm")
         self.mitigator.mlm_tokenizer.save_pretrained(save_dir / "mlm")
-        
+
         logger.info(f"Pipeline saved to {save_dir}")
